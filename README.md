@@ -24,7 +24,7 @@ Can Maya at Larkhall Coffee Roasters afford Steamline’s wholesale order, and o
 From the repository root, run:
 
 ```sh
-python -m pip install streamlit pandas requests
+python -m pip install -r requirements.txt
 python -m streamlit run app.py --server.port 8501
 ```
 
