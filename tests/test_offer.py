@@ -47,7 +47,7 @@ class OfferPageTest(TestCase):
         app = AppTest.from_file(str(PAGE)).run()
         self.assertFalse(app.exception)
         self.assertTrue(any("84 kg + 84 kg = 168 kg" in item.value for item in app.markdown))
-        draft = app.text_area[0]
+        draft = next(widget for widget in app.text_area if widget.label == "Edit your reply")
         self.assertIn("Should the first delivery be on 11 January", draft.value)
         self.assertIn("invoice after each weekly delivery", draft.value)
         self.assertNotIn("invoice date or the delivery date", draft.value)

@@ -171,7 +171,10 @@ def main():
     st.set_page_config(page_title="Deal or no deal?", page_icon="☕", layout="wide")
     wordmark()
     st.title("Deal or no deal?")
-    st.write("Can Larkhall fund Steamline’s order without falling below Maya’s cash buffer?")
+    headline = st.container()
+    figures = st.container()
+    controls = st.container()
+    settings = st.expander("Settings and assumptions")
     try:
         _, original = read_enquiry()
     except (OSError, ValueError):
@@ -199,7 +202,7 @@ def main():
     else:
         prior = None
     defaults = prior["inputs"] if prior else {}
-    demo = st.radio("Decision inputs", ["Larkhall records and estimates", DEMO],
+    demo = settings.radio("Decision inputs", ["Larkhall records and estimates", DEMO],
                     index=int(defaults.get("demo", False)), horizontal=True, key="decision_input_mode") == DEMO
     if defaults and defaults["demo"] != demo:
         defaults = {}
@@ -208,18 +211,18 @@ def main():
     basis = None if demo else forecast.get("decision_basis") or defaults.get("basis")
     basis_source = forecast.get("opening_source") if forecast.get("decision_basis") else defaults.get("opening_source")
     if basis:
-        st.caption("Opening cash and planned business-as-usual payments come from Forecast.")
+        settings.caption("Opening cash and planned business-as-usual payments come from Cash.")
     if demo:
-        st.info("Illustrative only: £12,000 opening, £3,000 buffer, £4,000 first batch on 5 January, "
+        settings.info("Illustrative only: £12,000 opening, £3,000 buffer, £4,000 first batch on 5 January, "
                 "£3,000 payroll on 25 January and £4,000 second batch on 5 February. Receipt values are illustrative.")
     elif plan:
-        st.caption("Inputs from Pricing: proposed invoice value, per-batch costs, one-off costs and estimated supplier dates.")
+        settings.caption("Price supplies the proposed invoice value, costs and estimated supplier dates.")
     else:
-        st.caption("Starting estimates use Pricing’s 28 kg at £19.50/kg comparison (LCR-1265.pdf), not a Steamline quote. "
-                   "Edit quantities, price and cost dates in Pricing to replace them.")
+        settings.caption("Starting estimates use 28 kg at £19.50/kg (LCR-1265.pdf), not a Steamline quote. "
+                         "Edit the numbers in Price.")
     original_days = st.session_state.get("steamline_confirmed_payment_days", int(quote[1]) if quote else 60)
     if quote:
-        st.caption(f"Payment clock: “{quote[0]}” · {ENQUIRY.name}. The enquiry does not say when to issue invoices.")
+        settings.caption(f"Payment clock: “{quote[0]}” · {ENQUIRY.name}. The enquiry does not say when to issue invoices.")
     else:
         st.warning("Payment clock unclear. This estimate starts from the invoice date you assume.")
     controls_context = (demo, timing["days"] if timing else None)
@@ -229,21 +232,19 @@ def main():
         st.session_state[DEPOSIT_KEY] = defaults.get("deposit_pct", 0)
         st.session_state.pop(COMPARISON_KEY, None)
         st.session_state.pop(SPEND_CHANGE_KEY, None)
-    st.header("Explore the deal")
-    st.caption(f"Original-offer baseline: {original_days} days from invoice · repeat deliveries · "
-               "0% deposit modelled (none stated). Delivery and invoice dates are estimates.")
-    st.caption("Quick comparison · payment terms")
-    term_buttons = st.columns(2)
+    controls.header("Explore the deal")
+    controls.caption(f"Original offer: {original_days} days from invoice · repeat deliveries · no deposit stated.")
+    term_buttons = controls.columns(2)
     for col, days in zip(term_buttons, (60, 90)):
         col.button(f"{days} days", on_click=st.session_state.__setitem__, args=(TERMS_KEY, days), width="stretch")
-    a, b, c = st.columns(3)
+    a, b, c = controls.columns(3)
     terms = a.number_input("Payment days from invoice", min_value=0, max_value=max(365, original_days),
                            key=TERMS_KEY)
-    choice = b.radio("Compare delivery frequency", [TRIAL, REPEAT], index=1, key=FREQUENCY_KEY)
+    choice = b.radio("Deliveries", [TRIAL, REPEAT], index=1, key=FREQUENCY_KEY)
     deposit_pct = c.number_input("Deposit (%)", min_value=0, max_value=100, step=5, key=DEPOSIT_KEY)
     if terms != original_days or deposit_pct or choice == TRIAL:
-        st.caption("Maya’s proposed alternative · not agreed. The original Steamline enquiry is unchanged.")
-    b, c = st.columns(2)
+        controls.caption("Your proposal is not agreed. The original enquiry is unchanged.")
+    b, c = settings.columns(2)
     buffer_default = 3000 if demo else forecast["buffer"] if forecast.get("decision_basis") else 4000
     buffer = money(b.number_input("Maya’s cash buffer (£)", min_value=0.0, value=float(defaults.get("buffer", buffer_default))))
     schedule_dates = (schedule["record_dates"] or schedule["demo_dates"]) if schedule else None
@@ -253,7 +254,7 @@ def main():
     )
     first = c.date_input("Assumed first invoice date", value=date.fromisoformat(defaults["invoice"]) if defaults.get("invoice") else default_dates[0])
     if len(default_dates) == 1:
-        st.caption("The saved plan contains one delivery. For the comparison, another identical batch is modelled "
+        settings.caption("The saved plan contains one delivery. For the comparison, another identical batch is modelled "
                    "using the stated cadence or an assumed seven-day gap.")
     dates = default_dates if len(default_dates) > 1 else (
         default_dates[0], default_dates[0] + timedelta(days=(cadence or {}).get("interval") or 7),
@@ -292,7 +293,18 @@ def main():
     upfront = supplier_spend(before)
     active_alert = alert if choice == REPEAT else None
     motion_from, prior_bars = track_deal_change(st.session_state, terms, first_receipt, choice, category_spend(before))
-    spend, paid, risk = st.columns(3)
+    current = repeated if choice == REPEAT else single
+    if current["lowest"] < buffer:
+        headline.subheader(f"Cash falls {pounds(buffer - current['lowest'])} below your buffer.")
+    elif active_omitted:
+        headline.subheader("Cash stays above your buffer in the model, but some costs are missing.")
+    else:
+        headline.subheader("Cash meets your buffer in this scenario.")
+    if demo:
+        headline.caption("Illustrative demo · not a live quote or forecast")
+    if active_alert:
+        headline.caption("Fiona’s review is required before a recommendation.")
+    spend, paid, risk = figures.columns(3)
     spend.metric("Upfront supplier spend", pounds(upfront))
     spend.caption("Known and estimated deal payments only; excludes ordinary payroll and bills.")
     paid.metric("First invoice balance · estimate", pounds(events[1].amount))
@@ -301,7 +313,7 @@ def main():
         paid.caption(f"{pounds(events[0].amount)} deposit per delivery · {pounds(invoice_value)} total per invoice.")
         st.caption("Deposits offset cash required but do not change supplier spend. If a deposit and supplier cost "
                    "share a day, verify the deposit clears before spending; the chart uses daily closes.")
-    risk.metric(f"Lowest projected cash · {choice}", pounds((repeated if choice == REPEAT else single)["lowest"]))
+    risk.metric(f"Lowest projected cash · {choice}", pounds(current["lowest"]))
     risk.caption(f"Cash buffer: {pounds(buffer)}")
     spending_change = st.session_state.get(SPEND_CHANGE_KEY)
     if spending_change:
@@ -331,30 +343,32 @@ def main():
     repeat_before = pre_receipt_payments(dated, first_receipt)
     upfront_chart(before, prior_bars, max(category_spend(repeat_before).values()))
     voice_context = sha256(repr((choice, opening, buffer, before, active_rows, invoices, baseline, events[:2])).encode()).hexdigest()
-    show_deal_questions(choice=choice, delivery_count=len(invoices), before=before, rows=active_rows,
-                        first_receipt=first_receipt, omitted=active_omitted, deposit_pct=deposit_pct,
-                        review_required=bool(active_alert), context=voice_context)
-    st.header("Cash timeline")
+    with st.expander("Ask about this deal · Voice or text"):
+        show_deal_questions(choice=choice, delivery_count=len(invoices), before=before, rows=active_rows,
+                            first_receipt=first_receipt, omitted=active_omitted, deposit_pct=deposit_pct,
+                            review_required=bool(active_alert), context=voice_context)
+    details = st.expander("Cash timeline and comparison details")
+    details.header("Cash timeline")
     timeline = [row for _, row in selected_payments] + [event for event in active_orders if event.amount or event in events[1::2]]
     timeline += [event for event in baseline if event.date <= first_receipt]
-    st.dataframe([{"Date": day_label(row.date), "Cash movement": row.description,
+    details.dataframe([{"Date": day_label(row.date), "Cash movement": row.description,
                    "Cash (£)": pounds(row.amount), "Source / status": row.source}
                   for row in sorted(timeline, key=lambda row: row.date)], hide_index=True)
     if before:
         for index, row in before:
             if index and index > 1:
-                st.write(f"**Repeat funding · {day_label(row.date)}:** {row.description}, {pounds(-row.amount)} before first receipt.")
+                details.write(f"**Repeat funding · {day_label(row.date)}:** {row.description}, {pounds(-row.amount)} before first receipt.")
     if any(row.date == first_receipt for _, row in selected_payments):
-        st.caption("Supplier payments on the first receipt date are not counted as earlier payments; confirm the order of cash movements.")
-    st.header("What changes the decision?")
-    st.caption(f"Only delivery frequency changes between scenarios. Buffer {pounds(buffer)}; "
+        details.caption("Supplier payments on the first receipt date are not counted as earlier payments; confirm the order of cash movements.")
+    details.header("What changes the decision?")
+    details.caption(f"Only delivery frequency changes between scenarios. Buffer {pounds(buffer)}; "
                f"opening cash {pounds(opening)} · {opening_source}. Assumed invoices follow the delivery spacing.")
     for name, summary in ((TRIAL, single), (REPEAT, repeated)):
-        st.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
+        details.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
                  f"{summary['days_below']} days below the buffer.")
     sentence, verdict = decision_summary(single, repeated, buffer, choice, alert, demo=demo)
-    st.write(sentence)
-    st.caption(verdict)
+    details.write(sentence)
+    details.caption(verdict)
     show_sources(original, cadence, timing)
     with st.expander("Download payment, pricing and opening evidence"):
         supporting_downloads([opening_source, *(row.source for row in timeline),
@@ -364,7 +378,8 @@ def main():
                              invoice=first.isoformat(), invoices=invoices, events=events, dated=dated,
                              baseline=baseline, opening=str(opening), basis=basis, opening_source=opening_source)
         try:
-            approved = decision_review(active_alert, review_inputs, opening_source, buffer, terms, active_omitted)
+            with st.expander("Fiona’s review"):
+                approved = decision_review(active_alert, review_inputs, opening_source, buffer, terms, active_omitted)
         except (OSError, ValueError):
             st.error("Could not save or read Fiona’s review. No recommendation will be displayed.")
             return
@@ -375,7 +390,6 @@ def main():
             st.caption("Repeat deliveries would still require Fiona’s review. This is a separate one-trial scenario.")
         if ref:
             del st.query_params["decision_review"]
-        current = repeated if choice == REPEAT else single
         if current["lowest"] < buffer:
             st.warning(f"Decision: Ask for different terms or turn down this schedule. "
                        f"The projected low is {pounds(buffer - current['lowest'])} below your buffer.")

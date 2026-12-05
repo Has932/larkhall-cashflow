@@ -155,7 +155,7 @@ def main():
     wordmark()
     st.title("Price the order")
     st.write("Estimate the cost and lowest selling price for one Steamline delivery.")
-    st.caption("All prices, costs and results are in GBP excluding VAT. The wholesale roasted coffee line is zero-rated.")
+    results = st.container()
     example = st.radio("Input set", ["Larkhall records", "Illustrative test case"], horizontal=True,
                        index=int(st.session_state.get("pricing_test_mode", False)))
     test = example == "Illustrative test case"
@@ -163,17 +163,19 @@ def main():
     if test:
         st.info("Illustrative test only: 20 kg roasted at £15/kg, 80% yield, £6/kg green beans, £10 packaging and £20 delivery.")
     else:
-        st.info("Steamline has not agreed a price or a quantity per delivery. The starting values are editable comparisons, not a quote.")
+        st.caption("Starting values are historical comparisons, not an agreed quote.")
 
     st.header("One delivery")
     order, materials, freight = st.columns(3)
+    sources = st.expander("View price and supplier sources")
     with order:
         quantity = pricing_number("Roasted coffee ordered (kg)", min_value=0.01,
                                    value=20.0 if test else 28.0, key=f"quantity_{test}")
         price = pricing_number("Proposed selling price (£/kg roasted)", min_value=0.0,
                                 value=15.0 if test else 19.50, key=f"price_{test}")
         if not test:
-            evidence("sales-invoices/LCR-1265.pdf",
+            with sources:
+                evidence("sales-invoices/LCR-1265.pdf",
                      "Tulse Hill Roost, 21 Nov 2026: Arch Rival Espresso Blend (1 kg), 28 kg at £19.50/kg (0% VAT). Historical comparison.")
         roast_yield = pricing_number("Roast yield (%)", min_value=0.1, max_value=100.0,
                                      value=80.0, key=f"roast_yield_{test}")
@@ -182,16 +184,18 @@ def main():
         bean_rate = pricing_number("Green beans (£/kg green)", min_value=0.0,
                                     value=6.0 if test else 8.0, key=f"bean_rate_{test}")
         if not test:
-            evidence("bills/bluebell_coffee_imports_BCI-5478.pdf",
+            with sources:
+                evidence("bills/bluebell_coffee_imports_BCI-5478.pdf",
                      "Colombia Huila Washed Excelso: 760 kg at £8.00/kg (0% VAT). Proxy, not a confirmed Arch Rival blend cost.")
-            evidence("price-lists/Bluebell_Price_List_2026_H2.pdf",
+                evidence("price-lists/Bluebell_Price_List_2026_H2.pdf",
                      "BB-COL-WSH: £8.00/kg through Dec 2026. No January rate confirmed.")
         bag_rate = pricing_number("Packaging (£ per 1 kg bag)", min_value=0.0, format="%.3f",
                                    step=0.001, value=0.50 if test else 0.214, key=f"bag_rate_{test}")
         if not test:
-            evidence("bills/pressmark_packaging_PM-2026-1018.pdf",
+            with sources:
+                evidence("bills/pressmark_packaging_PM-2026-1018.pdf",
                      "1 kg Matte Kraft Valve Coffee Bags: £214 ex VAT per 1,000 (£0.214 each).")
-            evidence("price-lists/Pressmark_Price_List_2026_H2.pdf",
+                evidence("price-lists/Pressmark_Price_List_2026_H2.pdf",
                      "PM-1KG-VLV: £182 ex VAT per 1,000; model uses the higher observed invoice rate.")
     with freight:
         carton_rate = pricing_number("Packaging (£ per carton)", min_value=0.0,
@@ -200,33 +204,37 @@ def main():
                                           value=10.0, key=f"carton_capacity_{test}")
         st.caption("Packing assumption: 1 kg bags and this editable carton capacity.")
         if not test:
-            evidence("bills/pressmark_packaging_PM-2026-1120.pdf",
+            with sources:
+                evidence("bills/pressmark_packaging_PM-2026-1120.pdf",
                      "Corrugated Wholesale Shipping Cartons: £84 ex VAT per 100 (£0.84 each).")
         courier = pricing_number("Fixed delivery charge (£ per delivery)", min_value=0.0,
                                   value=20.0 if test else None, key=f"courier_{test}")
         if not test:
-            evidence("bills/dashline_couriers_DL-UK-202611.pdf",
+            with sources:
+                evidence("bills/dashline_couriers_DL-UK-202611.pdf",
                      "UK Wholesale & Online Subscription Parcels, November: £340 ex VAT for one month. No per-delivery rate; enter a Vauxhall quote or estimate.")
 
     delivery = courier if courier is not None else 0.0
     result = price_delivery(quantity, price, roast_yield, bean_rate, bag_rate, carton_rate,
                             carton_capacity, delivery)
 
-    original, revised = show_payment_timing()
+    with st.expander("Payment terms"):
+        original, revised = show_payment_timing()
 
-    st.header("Delivery economics")
+    results.header("Per-delivery result")
+    results.caption("GBP excluding VAT. Wholesale roasted coffee is zero-rated.")
     if courier is None:
-        st.warning("Delivery charge is unknown and excluded. The cost and break-even below are lower bounds for the modelled costs, not a price recommendation.")
-    st.caption("Includes green beans, bags, cartons and the entered courier charge. Excludes labour, roast energy, labels and other overheads; add these before treating break-even as a fully loaded price.")
+        results.warning("Delivery charge is unknown. The estimated cost and break-even are lower bounds.")
     margin = f"{result.margin:,.1f}%" if result.margin is not None else "—"
-    metrics = st.columns(5)
+    metrics = results.columns(3)
     metrics[0].metric("Revenue", f"£{result.revenue:,.2f}")
     metrics[1].metric("Total included cost", f"£{result.cost:,.2f}")
     metrics[2].metric("Left after included costs", f"£{result.left:,.2f}")
-    metrics[3].metric("Margin on included costs", margin)
-    metrics[4].metric("Break-even per roasted kg", f"£{result.break_even:,.2f}")
 
-    with st.expander("See the calculations"):
+    with results.expander("Margin, break-even and calculations"):
+        st.metric("Margin on included costs", margin)
+        st.metric("Break-even per roasted kg", f"£{result.break_even:,.2f}")
+        st.caption("Labour, roast energy, labels and overheads are not included.")
         courier_line = f"£{delivery:,.2f} fixed" if courier is not None else "unknown, excluded"
         st.markdown(
             f"- **Revenue:** {quantity:g} roasted kg × £{price:,.2f}/kg = £{result.revenue:,.2f}.\n"
@@ -243,7 +251,8 @@ def main():
             f"the next penny when needed = £{result.break_even:,.2f}/kg."
         )
 
-    show_cash_out(result, bag_rate, carton_rate, courier, test, original, revised)
+    with st.expander("Supplier payments and dates"):
+        show_cash_out(result, bag_rate, carton_rate, courier, test, original, revised)
 
 
 if __name__ == "__main__":

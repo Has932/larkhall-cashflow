@@ -158,7 +158,7 @@ def show_shortfall(scenario, days, minimum):
 def show_schedule_evidence(evidence):
     if not evidence:
         return
-    with st.expander("Offer evidence · cadence, terms and payment clock", expanded=True):
+    with st.expander("Offer evidence"):
         for item in (evidence["original"], evidence["follow_up"]):
             if item:
                 st.write(f"{item['frequency']} — “{item['quote']}” · {item['source']} · {item['status']}")
@@ -174,7 +174,7 @@ def show_schedule_evidence(evidence):
 
 
 def show_repeat_comparison(terms, first, repeat, minimum, alert):
-    with st.expander(f"One delivery vs. planned deliveries · {terms} days", expanded=True):
+    with st.expander(f"One delivery vs. planned deliveries · {terms} days"):
         for name, series in (("First delivery only", first), ("Planned deliveries", repeat)):
             summary = forecast_summary(series, minimum)
             st.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
@@ -200,8 +200,6 @@ def main():
     st.title("Forecast the cash gap")
     st.write("Compare how low the bank balance could go and how long it could stay below your buffer.")
     st.session_state.pop("steamline_cash_forecast", None)
-    st.caption("GBP actual cash: use amounts inclusive of any payable VAT, as on the bank statement or invoice. "
-               "This is a cash forecast, not an ex-VAT profit calculation; add VAT settlements when known.")
     demo = st.radio("Forecast inputs", ["Larkhall records", "Illustrative repeat-delivery test case"],
                     horizontal=True) == "Illustrative repeat-delivery test case"
     if demo:
@@ -225,42 +223,42 @@ def main():
     minimum = money(min_col.number_input("Minimum cash to keep (£)", min_value=0.0, step=100.0,
                                         value=3000.0 if demo else 4000.0, key=f"forecast_buffer_{demo}"))
     horizon = end_col.date_input("Forecast through (at least)", value=max(start, date(2027, 3, 31)), min_value=start)
+    term_controls = st.container()
     results = st.container()
 
-    st.header("Business-as-usual cash movements")
-    st.caption("Edit or add rows: receipts are positive, payments are negative. Invoice due dates are expected cash dates, "
-               "not guarantees. Wages, rent and payroll tax repeat as estimates. This is not a complete forecast: "
-               "later trading receipts, other suppliers, VAT settlements and other bills should be added as known.")
+    regular = st.expander("Edit everyday cash movements")
+    regular.caption("Use actual cash including VAT. Receipts are positive, payments negative. "
+                    "The baseline is partial; add later receipts, bills and VAT settlements as they become known.")
     historical_seeds = [(date(2027, 1, 25), "Payroll", -3000.0, "Illustrative test case", "Assumption")] if demo else (
         sorted((row for row in seed_baseline() if row[0] >= start), key=lambda row: row[0])
     )
-    base = st.data_editor(
+    base = regular.data_editor(
         to_editor(historical_seeds, [DATE, DESCRIPTION, AMOUNT, SOURCE, STATUS], [DATE]),
         num_rows="dynamic", hide_index=True, key="demo_baseline_inputs" if demo else "baseline_inputs",
         column_config={DATE: editable_date(DATE, start),
                        AMOUNT: st.column_config.NumberColumn(AMOUNT, format="%.2f")},
     )
-    st.header("Steamline deliveries")
     schedule = None if demo else st.session_state.get("steamline_schedule_evidence")
     show_schedule_evidence(schedule)
     original_days = st.session_state.get("steamline_confirmed_payment_days", TERMS_DAYS)
     scenario = st.session_state.get("steamline_payment_scenario")
     selected_days = scenario["days"] if scenario else 90
-    revised_days = st.number_input("Revised payment term (calendar days after invoice)", min_value=0,
+    revised_days = term_controls.number_input("Revised payment term (days from invoice)", min_value=0,
                                    value=selected_days, step=1, key=f"forecast_payment_days_{selected_days}")
-    st.caption(f"Original: {original_days} days from invoice · 2026-12-01_1830_fwd_steamline_supply.eml. "
-               "An override sets the original receipt date; the revised date shifts it by the change in terms.")
+    term_controls.caption(f"Original: {original_days} days from invoice. The revised term moves Steamline’s receipts only.")
+    delivery_details = st.expander("Edit Steamline deliveries")
+    delivery_details.caption("An override sets the original receipt date; the revised date shifts it by the change in terms.")
     if scenario and revised_days == selected_days:
         label = " · Illustrative demo" if scenario["sample"] else ""
-        st.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
+        term_controls.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
     else:
-        st.caption("Manual scenario · Not agreed")
+        term_controls.caption("Manual scenario · Not agreed")
     plan = None if demo else st.session_state.get("steamline_cash_out")
     current_schedule = {key: schedule[key] for key in ("original", "demo_dates", "record_dates")} if schedule else None
     if plan and plan["schedule"] != current_schedule:
         st.warning("The Offer delivery plan has changed. Reopen Pricing to update its cash payments.")
         plan = None
-    use_pricing = plan and st.checkbox("Use dated cash payments from Pricing", value=True)
+    use_pricing = plan and delivery_details.checkbox("Use dated cash payments from Pricing", value=True)
     dates = (schedule["record_dates"] or schedule["demo_dates"]) if schedule else None
     cadence = schedule["original"] if schedule else None
     if dates is None:
@@ -269,22 +267,22 @@ def main():
             first_invoice, first_invoice + timedelta(days=(cadence["interval"] if cadence else None) or 7),
         )
     if demo:
-        dates = (start, date(2027, 2, 5)) if st.checkbox("Include second batch in test case", value=True) else (start,)
+        dates = (start, date(2027, 2, 5)) if term_controls.checkbox("Include second batch in test case", value=True) else (start,)
     dated, omitted = pricing_payment_events(plan["rows"], start) if use_pricing else ([], [])
     supplier_events = [event for _, event in dated]
     if use_pricing:
         dates = plan["dates"]
-        st.caption("Using Pricing's delivery plan and dated supplier payments. The receipt rows below use Pricing’s "
+        delivery_details.caption("Using Pricing's delivery plan and dated supplier payments. The receipt rows below use Pricing’s "
                    "zero-rated selling price and assume invoicing on delivery; edit invoice dates and values here if needed.")
         if omitted:
-            with st.expander("Incomplete cash forecast · Pricing payments not plotted", expanded=True):
+            with delivery_details.expander("Incomplete cash forecast · Pricing payments not plotted"):
                 for item in omitted:
                     st.warning(item)
     else:
-        st.caption("Starting order amounts are illustrative. Invoices are assumed raised on delivery; edit receipts "
+        delivery_details.caption("Starting order amounts are illustrative. Invoices are assumed raised on delivery; edit receipts "
                    "and costs here. Enter costs and invoice values as positive amounts.")
-    st.caption("Delivery dates and count are assumptions unless explicitly sourced in the Offer evidence.")
-    orders = st.data_editor(
+    delivery_details.caption("Delivery dates and count are assumptions unless confirmed in Offer.")
+    orders = delivery_details.data_editor(
         to_editor(
             [(f"Delivery {index}", day, 0.0 if use_pricing else 4000.0 if demo else 6000.0,
               day, float(plan["revenue"]) if use_pricing else 8000.0, None)
@@ -376,7 +374,8 @@ def main():
                       color=["#146d65", "#315b9b", "#bc481a", "#747b88"])
         if original_events:
             st.caption("The original and revised lines can overlap until the first receipt changes.")
-            show_receipt_comparison(original_events, revised_events)
+            with st.expander("Compare receipt dates"):
+                show_receipt_comparison(original_events, revised_events)
         if len(original_events) > 2:
             st.subheader("Can Maya fund another batch before the first receipt?")
             show_repeat_comparison(original_days, first_original, original_forecast, minimum, original_alert)
@@ -390,10 +389,10 @@ def main():
             show_shortfall(label, days, minimum)
 
     if original_events:
-        st.subheader("Expected Steamline cash movements")
-        st.caption("Original schedule. Supplier and other delivery costs are unchanged in the revised schedule.")
-        cash_table(sorted((original_events[1::2] if use_pricing else original_events) + supplier_events,
-                          key=lambda event: event.date))
+        with st.expander("View dated cash movements"):
+            st.caption("Supplier and other delivery costs are unchanged in the revised schedule.")
+            cash_table(sorted((original_events[1::2] if use_pricing else original_events) + supplier_events,
+                              key=lambda event: event.date))
     if demo:
         return
     with st.expander("Download the bank and baseline evidence"):

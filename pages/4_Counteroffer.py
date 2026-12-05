@@ -152,8 +152,7 @@ def main():
         else:
             st.write("The original message is unavailable.")
 
-    st.info("Illustrative test case: 100 kg at £100/kg, £50/kg variable upfront costs, £1,000 fixed and a £2,000 cash limit. "
-            "The quantities, price, costs and cash limit are editable assumptions, not a confirmed deal.")
+    st.caption("Illustrative starting values, not a confirmed deal. Change them to test your offer.")
     with st.container(border=True):
         order, costs, payment = st.columns(3)
         with order:
@@ -174,10 +173,10 @@ def main():
                 st.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
             elif days != original_days:
                 st.caption("Manual scenario · Not agreed")
-        proposed_date = st.date_input("Proposed delivery date (optional)",
-                                      value=date.fromisoformat(defaults["proposed_date"]) if defaults.get("proposed_date") else None)
-    st.caption("Use actual GBP cash costs including VAT where payable and the total customer invoice price; "
-               "this compares first-delivery funding, not profit or the wider cash forecast.")
+        with st.expander("Delivery date and assumptions"):
+            proposed_date = st.date_input("Proposed delivery date (optional)",
+                                          value=date.fromisoformat(defaults["proposed_date"]) if defaults.get("proposed_date") else None)
+            st.caption("Use actual cash costs including VAT where payable. This compares first-delivery funding, not profit.")
 
     full = delivery_cost(quantity, price, variable, fixed, limit)
     trial = delivery_cost(trial_quantity, price, variable, fixed, limit)
@@ -201,7 +200,10 @@ def main():
                 save_review(review_id, record)
             if review_ref != review_id:
                 st.query_params["fiona_review"] = review_id
-            approved = fiona_review(review_id, record, eligible, str(days) in forecast["review"])
+            if record["status"] != "approved" or str(days) not in forecast["review"]:
+                st.info("Fiona’s review is required before a reply can be drafted.")
+            with st.expander("Fiona’s review"):
+                approved = fiona_review(review_id, record, eligible, str(days) in forecast["review"])
         except (OSError, ValueError):
             st.error("Could not save or read Fiona’s review. No draft will be generated.")
             return
@@ -211,10 +213,10 @@ def main():
     elif review_ref:
         del st.query_params["fiona_review"]
     st.header("Compare first-delivery options")
-    st.caption("The same upfront costs and cash limit mean the same minimum deposit for one delivery. "
-               "Longer terms tie up the remaining cash for longer.")
-    st.caption(f"Full delivery upfront: {quantity:g} kg × {money(variable)}/kg + {money(fixed)} fixed = {money(full.upfront)}. "
-               f"Full invoice: {quantity:g} kg × {money(price)}/kg = {money(full.invoice)}.")
+    with st.expander("See the funding calculation"):
+        st.caption("Longer terms tie cash up for longer but don’t change the minimum deposit for one delivery.")
+        st.caption(f"Full delivery upfront: {quantity:g} kg × {money(variable)}/kg + {money(fixed)} fixed = {money(full.upfront)}. "
+                   f"Full invoice: {quantity:g} kg × {money(price)}/kg = {money(full.invoice)}.")
     timing = (f"{days} days from invoice" if days else "on the invoice date") if days is not None else None
     accept_col, deposit_col, trial_col = st.columns(3)
     with accept_col.container(border=True):

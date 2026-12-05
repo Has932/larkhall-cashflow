@@ -60,7 +60,7 @@ class DealVoiceTest(TestCase):
             self.assertEqual(chart_spend(app), 8000)
             self.assertIn("Delivery 2 adds £4,000 on 5 February 2027", speech.spoken[-1])
             self.assertIn("Illustrative test case", speech.spoken[-1])
-            self.assertTrue(any("](#cash-timeline)" in line.value for line in app.markdown))
+            self.assertTrue(any("](#what-you-pay-upfront)" in line.value for line in app.markdown))
 
             submit_recorded("Make it one trial delivery.")
             self.assertTrue(any("Current number of deliveries: **2**" in line.value for line in app.markdown))

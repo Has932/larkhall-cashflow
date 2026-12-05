@@ -55,7 +55,7 @@ class DecisionTest(TestCase):
             ].item(), "5 February 2027")
             self.assertTrue(any("Pending Fiona’s review" in item.value for item in app.info))
             self.assertFalse(any(item.value.startswith("Decision:") for item in app.success))
-            app.radio[1].set_value("Single trial delivery").run()
+            app.radio(key="decision_frequency").set_value("Single trial delivery").run()
             self.assertEqual([metric.value for metric in app.metric], ["£4,000.00", "£8,000.00", "£5,000.00"])
             self.assertTrue(any("larkhall-bar-fill larkhall-resize" in item.proto.body for item in app.get("html")))
             app.run()

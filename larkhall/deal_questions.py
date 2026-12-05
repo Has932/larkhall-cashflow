@@ -173,11 +173,11 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
         st.write(state["answer"])
         if state.get("audio"):
             st.audio(state["audio"], format="audio/mpeg", autoplay=True)
-        st.markdown("[See the dated payments and their sources in the cash timeline](#cash-timeline).")
+        st.markdown("[See dated payments and sources](#what-you-pay-upfront), or open **Cash timeline and comparison details**.")
         with st.expander("Supporting records"):
             supporting_downloads([event.source for _, event in before], prefix="voice_evidence")
             if all("Illustrative test case" in event.source for _, event in before):
                 st.caption("Illustrative test case, not a supplier invoice.")
         if review_required:
-            st.caption("These are forecast figures, not a recommendation. See Needs Fiona’s review below.")
+            st.caption("These are forecast figures, not a recommendation. Open Fiona’s review below.")
     st.button("Try again", on_click=retry_question, key="deal_retry")

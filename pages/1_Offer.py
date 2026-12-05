@@ -260,7 +260,9 @@ def main():
     st.set_page_config(page_title="Understand the offer", page_icon="☕", layout="wide")
     wordmark()
     st.title("Understand the offer")
-    st.write("What is Steamline asking you to commit to, and what should you clarify before you reply?")
+    st.write("Check what Priya asked for before you price the order.")
+    if st.session_state.get("navigation_enabled"):
+        st.page_link("pages/5_Decision.py", label="Start with the deal dashboard", icon=":material/coffee:")
     st.session_state.pop("steamline_schedule_evidence", None)
     try:
         maya_note, original = read_enquiry()
@@ -277,13 +279,11 @@ def main():
     st.header("Offer summary")
     for term in terms:
         with st.container(border=True):
-            name, stated, unresolved = st.columns([2, 5, 5])
-            name.markdown(f"**{term.name}**")
-            stated.markdown(f"**What Priya says**  \n{term.stated}")
-            unresolved.markdown(f"**Needs confirmation**  \n{term.unresolved}")
+            st.markdown(f"**{term.name}:** {term.stated}")
             with st.expander(f"View source · {term.name}"):
                 st.caption(f"Priya Nair · Original enquiry, 1 December 2026 · {ENQUIRY.as_posix()}")
                 st.markdown(f"> {term.source.replace(chr(10), ' ')}")
+                st.markdown(f"**Needs confirmation**  \n{term.unresolved}")
 
     with st.expander("Read the full forwarded enquiry"):
         st.caption(ENQUIRY.as_posix())
@@ -292,21 +292,21 @@ def main():
         st.markdown("**Priya’s original enquiry**")
         st.text(original)
 
-    show_invoice_comparison()
+    show_follow_up(terms[-1], original)
 
-    st.header("Draft a reply to Priya")
+    with st.expander("Compare past wholesale invoices"):
+        show_invoice_comparison()
+
+    draft_panel = st.expander("Draft questions for Priya")
     questions = "\n".join(f"• {term.question}" for term in terms)
-    draft = st.text_area(
+    draft = draft_panel.text_area(
         "Edit your reply",
         value=f"Hi Priya,\n\nThanks for getting in touch. A few quick questions before I put "
         f"the quote and delivery plan together:\n\n{questions}\n\nThanks,\nMaya",
         height=245,
     )
-    st.caption("After editing, click outside the draft or press Ctrl+Enter to update the preview. "
-               "Use the copy icon in the upper-right corner of the preview.")
-    st.code(draft, language=None, wrap_lines=True)
-
-    show_follow_up(terms[-1], original)
+    draft_panel.caption("Click outside the draft to update the copyable preview.")
+    draft_panel.code(draft, language=None, wrap_lines=True)
 
 
 if __name__ == "__main__":
