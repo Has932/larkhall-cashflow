@@ -102,6 +102,8 @@ quantity = next(t for t in terms if t.name == "Quantity")
 proposed_monthly_kg = None
 if quantity.match_text:
     proposed_monthly_kg = float(quantity.match_text.split("kg")[0].split()[-1].replace(",", ""))
+    if "week" in quantity.match_text.lower():
+        proposed_monthly_kg *= WEEKS_PER_MONTH
 
 customer = st.selectbox("Compare with café", summary["customer"], index=0,
                         help="Defaults to the café with the highest average monthly kg on Larkhall's wholesale invoices.")
