@@ -12,7 +12,6 @@ import streamlit as st
 
 RECORDS = Path(__file__).resolve().parents[1] / "clients" / "larkhall"
 BASELINE = "Business as usual"
-WITH_STEAMLINE = "Accept Steamline’s order"
 MINIMUM = "Minimum cash buffer"
 TERMS_DAYS = 60
 DATE = "Date"
@@ -172,6 +171,49 @@ def steamline_events(frame, start, terms_days):
     return events
 
 
+def shift_receipts(events, difference):
+    return [
+        event._replace(date=event.date + timedelta(days=difference),
+                       source=f"{event.source} · shifted by {difference:+d} days")
+        if index % 2 and difference else event
+        for index, event in enumerate(events)
+    ]
+
+
+def forecast_summary(days, minimum):
+    lowest = min(days, key=lambda day: day.closing)
+    return {
+        "lowest": lowest.closing,
+        "date": lowest.date,
+        "days_below": sum(day.closing < minimum for day in days),
+    }
+
+
+def costs_overlap(events):
+    deliveries = list(zip(events[::2], events[1::2]))
+    return any(
+        other_cost.amount < 0 and cost.date <= other_cost.date <= receipt.date
+        for index, (cost, receipt) in enumerate(deliveries) if cost.amount < 0 and receipt.amount > 0
+        for other_index, (other_cost, _) in enumerate(deliveries) if index != other_index
+    )
+
+
+def show_receipt_comparison(original_events, revised_events):
+    receipts = list(zip(original_events[1::2], revised_events[1::2]))
+    if not receipts:
+        return
+    st.subheader("Compare Steamline receipt dates")
+    selected = st.selectbox(
+        "Inspect a Steamline receipt", range(len(receipts)),
+        format_func=lambda index: f"{index + 1}. {receipts[index][0].description} · {pounds(receipts[index][0].amount)}",
+    )
+    original, revised = receipts[selected]
+    cash_table([
+        original._replace(description="Original receipt"),
+        revised._replace(description="Revised receipt"),
+    ])
+
+
 def cash_table(events):
     st.dataframe(
         [{DATE: day_label(event.date), DESCRIPTION: event.description, AMOUNT: pounds(event.amount),
@@ -205,7 +247,8 @@ def show_shortfall(scenario, days, minimum):
 def main():
     st.set_page_config(page_title="Forecast the cash gap", page_icon="☕", layout="wide")
     st.title("Forecast the cash gap")
-    st.write("Compare how low the bank balance could go with and without Steamline’s order.")
+    st.write("Compare how low the bank balance could go and how long it could stay below your buffer.")
+    st.session_state.pop("steamline_cash_forecast", None)
     st.caption("GBP actual cash: use amounts inclusive of any payable VAT, as on the bank statement or invoice. "
                "This is a cash forecast, not an ex-VAT profit calculation; add VAT settlements when known.")
     try:
@@ -237,10 +280,18 @@ def main():
     st.header("Steamline deliveries")
     st.caption("The starting two deliveries are illustrative, not confirmed amounts, dates or deliveries. "
                "Replace or remove them, and add a row for each delivery. Enter costs and invoice values as positive amounts.")
-    terms_days = st.number_input("Payment assumption (calendar days after invoice)", min_value=0,
-                                 value=TERMS_DAYS, step=1)
-    st.caption("2026-12-01_1830_fwd_steamline_supply.eml: “Our terms are 60 days from invoice”. "
-               "Leave a row’s override blank to use the calculation above; enter a date to override it.")
+    original_days = st.session_state.get("steamline_confirmed_payment_days", TERMS_DAYS)
+    scenario = st.session_state.get("steamline_payment_scenario")
+    selected_days = scenario["days"] if scenario else 90
+    revised_days = st.number_input("Revised payment term (calendar days after invoice)", min_value=0,
+                                   value=selected_days, step=1, key=f"forecast_payment_days_{selected_days}")
+    st.caption(f"Original: {original_days} days from invoice · 2026-12-01_1830_fwd_steamline_supply.eml. "
+               "An override sets the original receipt date; the revised date shifts it by the change in terms.")
+    if scenario and revised_days == selected_days:
+        label = " · Illustrative demo" if scenario["sample"] else ""
+        st.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
+    else:
+        st.caption("Manual scenario · Not agreed")
     first_invoice = max(start, date(2027, 1, 11))
     next_invoice = first_invoice + timedelta(days=7)
     orders = st.data_editor(
@@ -253,7 +304,8 @@ def main():
         num_rows="dynamic", hide_index=True, key="steamline_inputs",
         column_config={
             COST_DATE: editable_date(COST_DATE, start), INVOICE_DATE: editable_date(INVOICE_DATE, start),
-            PAYMENT: editable_date(PAYMENT, start, "Blank uses invoice date plus the assumed payment terms."),
+            PAYMENT: editable_date("Original payment date override", start,
+                                   "Blank uses invoice date plus the original payment term."),
             COST: st.column_config.NumberColumn(COST, min_value=0.0, format="%.2f"),
             INVOICE: st.column_config.NumberColumn(INVOICE, min_value=0.0, format="%.2f"),
         },
@@ -261,39 +313,65 @@ def main():
 
     try:
         baseline = baseline_events(base, start)
-        steamline = steamline_events(orders, start, terms_days)
+        original_events = steamline_events(orders, start, original_days)
+        revised_events = shift_receipts(original_events, revised_days - original_days)
+        invoice_dates = orders.dropna(how="all")[INVOICE_DATE]
+        if any(receipt.date < pd.Timestamp(invoice_date).date()
+               for receipt, invoice_date in zip(revised_events[1::2], invoice_dates)):
+            raise ValueError("A revised receipt falls before its invoice date. Check the original date override.")
     except ValueError as error:
         results.error(str(error))
         return
 
-    end = max([horizon, *(event.date for event in baseline + steamline)])
+    end = max([horizon, *(event.date for event in baseline + original_events + revised_events)])
     base_days = daily_balances(close.amount, start, end, baseline)
-    offer_days = daily_balances(close.amount, start, end, baseline + steamline)
+    original_forecast = daily_balances(close.amount, start, end, baseline + original_events)
+    revised_forecast = daily_balances(close.amount, start, end, baseline + revised_events)
+    original_label = f"Original offer · {original_days} days"
+    revised_label = f"Revised offer · {revised_days} days"
+    comparisons = (
+        (BASELINE, base_days, forecast_summary(base_days, minimum)),
+        (original_label, original_forecast, forecast_summary(original_forecast, minimum)),
+        (revised_label, revised_forecast, forecast_summary(revised_forecast, minimum)),
+    )
+    st.session_state["steamline_cash_forecast"] = {
+        "delivery_count": len(original_events) // 2,
+        "buffer": minimum,
+        "terms": {
+            original_days: {**comparisons[1][2], "overlap": costs_overlap(original_events)},
+            revised_days: {**comparisons[2][2], "overlap": costs_overlap(revised_events)},
+        },
+    }
 
     with results:
         st.header("Daily closing balance")
         st.caption("Projections use the entries below. The starting baseline is partial, "
                    "and the two example Steamline deliveries are illustrative.")
-        cards = st.columns(2)
-        for card, label, days in zip(cards, (BASELINE, WITH_STEAMLINE), (base_days, offer_days)):
-            lowest = min(days, key=lambda day: day.closing)
-            card.metric(f"{label} · lowest", pounds(lowest.closing))
-            card.caption(f"{day_label(lowest.date)} · Ends at {pounds(days[-1].closing)} on {day_label(end)}.")
+        st.caption("Days below buffer count daily closes strictly below the buffer over the same dates for all scenarios.")
+        cards = st.columns(3)
+        for card, (label, days, summary) in zip(cards, comparisons):
+            card.metric(f"{label} · lowest", pounds(summary["lowest"]))
+            card.caption(f"{day_label(summary['date'])} · Ends at {pounds(days[-1].closing)} on {day_label(end)}.")
+            card.markdown(f"**Days below buffer: {summary['days_below']}**")
         chart = pd.DataFrame({
             DATE: [day.date for day in base_days],
-            BASELINE: [float(day.closing) for day in base_days],
-            WITH_STEAMLINE: [float(day.closing) for day in offer_days],
+            **{label: [float(day.closing) for day in days] for label, days, _ in comparisons},
             MINIMUM: float(minimum),
         })
         chart[DATE] = pd.to_datetime(chart[DATE])
-        st.line_chart(chart, x=DATE, y=[BASELINE, WITH_STEAMLINE, MINIMUM],
-                      y_label="Closing balance (£)", height=305, color=["#146d65", "#bc481a", "#747b88"])
-        show_shortfall(BASELINE, base_days, minimum)
-        show_shortfall(WITH_STEAMLINE, offer_days, minimum)
+        st.line_chart(chart, x=DATE, y=[BASELINE, original_label, revised_label, MINIMUM],
+                      y_label="Closing balance (£)", height=305,
+                      color=["#146d65", "#315b9b", "#bc481a", "#747b88"])
+        if original_events:
+            st.caption("The original and revised lines can overlap until the first receipt changes.")
+            show_receipt_comparison(original_events, revised_events)
+        for label, days, _ in comparisons:
+            show_shortfall(label, days, minimum)
 
-    if steamline:
+    if original_events:
         st.subheader("Expected Steamline cash movements")
-        cash_table(sorted(steamline, key=lambda event: event.date))
+        st.caption("Original schedule. Supplier and other delivery costs are unchanged in the revised schedule.")
+        cash_table(sorted(original_events, key=lambda event: event.date))
     with st.expander("Download the bank and baseline evidence"):
         for file in (
             close.file,

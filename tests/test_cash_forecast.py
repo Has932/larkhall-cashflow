@@ -31,6 +31,18 @@ class CashForecastTest(TestCase):
         self.assertEqual(lowest.events, [wages])
         self.assertEqual(with_order[-1].closing, 8000)
 
+        revised_receipt = forecast["shift_receipts"]([cost, receipt], 30)[1]
+        revised_end = date(2027, 6, 1)
+        self.assertEqual(revised_receipt.date, revised_end)
+        original = daily_balances(opening, start, revised_end, [wages, cost, receipt])
+        revised = daily_balances(opening, start, revised_end, [wages, cost, revised_receipt])
+        summary = forecast["forecast_summary"]
+        self.assertEqual(summary(original, minimum),
+                         {"lowest": Decimal(3000), "date": date(2027, 3, 5), "days_below": 58})
+        self.assertEqual(summary(revised, minimum),
+                         {"lowest": Decimal(3000), "date": date(2027, 3, 5), "days_below": 88})
+        self.assertEqual(summary(revised, Decimal(3000))["days_below"], 0)
+
     def test_repeat_deliveries_use_terms_unless_overridden_and_extend_forecast(self):
         columns = ["Delivery", "Cost paid on", "Cost paid (£)", "Invoice date",
                    "Invoice value (£)", "Payment date override"]
@@ -48,6 +60,13 @@ class CashForecastTest(TestCase):
         balances = daily_balances(Decimal(10000), start, date(2027, 3, 31), events)
         self.assertEqual(min(day.closing for day in balances), 4000)
         self.assertEqual((balances[-1].date, balances[-1].closing), (june_1, 14000))
+        revised = forecast["shift_receipts"](events, 30)
+        self.assertEqual(revised[::2], events[::2])
+        self.assertEqual([receipt.amount for receipt in revised[1::2]], [5000, 5000])
+        self.assertEqual([receipt.date for receipt in revised[1::2]],
+                         [date(2027, 6, 1), date(2027, 7, 1)])
+        revised_balances = daily_balances(Decimal(10000), start, date(2027, 3, 31), revised)
+        self.assertEqual((revised_balances[-1].date, revised_balances[-1].closing), (date(2027, 7, 1), 14000))
 
     def test_real_bank_close_and_scenario_result(self):
         close = forecast["latest_closing_balance"](forecast["RECORDS"] / "bank")
@@ -57,4 +76,8 @@ class CashForecastTest(TestCase):
         self.assertFalse(app.exception)
         self.assertTrue(any("Forecast starts 1 December 2026" in item.value for item in app.caption))
         self.assertEqual([item.value for item in app.metric],
-                         ["£20,779.62", "-£5,277.28", "-£12,777.28"])
+                         ["£20,779.62", "-£5,277.28", "-£12,777.28", "-£17,277.28"])
+        app.selectbox[0].select_index(1).run()
+        self.assertEqual(app.dataframe[0].value["Date"].tolist(), ["19 March 2027", "18 April 2027"])
+        app.number_input(key="forecast_payment_days_90").set_value(100).run()
+        self.assertEqual(app.dataframe[0].value["Date"].tolist(), ["19 March 2027", "28 April 2027"])

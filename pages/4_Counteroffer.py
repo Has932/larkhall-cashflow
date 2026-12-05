@@ -12,6 +12,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 ENQUIRY = Path("this-week/larkhall/email/2026-12-01_1830_fwd_steamline_supply.eml")
 ORIGINAL = "Accept the original terms"
+REVISED = "Accept the revised terms"
 DEPOSIT = "Ask for a deposit"
 TRIAL = "Offer a smaller trial"
 PENNY = Decimal("0.01")
@@ -27,7 +28,7 @@ class FirstDelivery(NamedTuple):
 
 
 def money(value):
-    return f"£{value:,.2f}"
+    return f"-£{abs(value):,.2f}" if value < 0 else f"£{value:,.2f}"
 
 
 def delivery_cost(quantity, price, variable_per_kg, fixed_cost, cash_limit):
@@ -62,7 +63,7 @@ def reply(option, quantity, price, full, trial_quantity, trial, days, delivery_d
     kg = trial_quantity if trial_option else quantity
     kind = "trial" if trial_option else "first"
     balance = deal.invoice
-    if option == ORIGINAL and full.shortfall:
+    if option in (ORIGINAL, REVISED) and full.shortfall:
         proposed = f"I'm considering a first delivery of {kg:g} kg, but I can't commit on these payment terms yet."
     else:
         proposed = f"I can offer a {kind} delivery of {kg:g} kg of Arch Rival."
@@ -70,7 +71,7 @@ def reply(option, quantity, price, full, trial_quantity, trial, days, delivery_d
     deposit_line = ""
     if option == DEPOSIT and deal.shortfall:
         deposit_line = (
-            f"To go ahead, I'd need a {money(deal.shortfall)} deposit before I commit to any upfront costs. "
+            f"To go ahead, I'd need a {money(deal.shortfall)} deposit before I commit to any upfront costs for fulfilment. "
             "What date could you pay it? "
         )
         balance = deal.balance_after_deposit
@@ -90,12 +91,33 @@ def reply(option, quantity, price, full, trial_quantity, trial, days, delivery_d
     return f"Hi Priya,\n\n{proposed} {price_line}\n\n{deposit_line}{balance_line}\n\n{date_line}\n\nThanks,\nMaya"
 
 
+def show_repeat_delivery_risk(days):
+    forecast = st.session_state.get("steamline_cash_forecast")
+    timing = forecast["terms"].get(days) if forecast else None
+    if forecast and forecast["delivery_count"] > 1 and timing:
+        low_date = timing["date"]
+        overlap = ("Delivery costs overlap before receipts arrive."
+                   if timing["overlap"] else "No delivery costs overlap before receipts arrive in this forecast.")
+        st.warning(
+            f"Cash forecast at {days} days: {forecast['delivery_count']} deliveries, "
+            f"lowest balance {money(timing['lowest'])} on {low_date.day} {low_date:%B %Y}, "
+            f"{timing['days_below']} days below the {money(forecast['buffer'])} buffer. {overlap} "
+            "This uses the deliveries and receipts entered in Forecast. Update those inputs to check a deposit or smaller trial."
+        )
+    else:
+        st.info("If you plan repeat deliveries, check Forecast the cash gap at these terms before committing. "
+                "This first-delivery deposit does not cover costs that overlap before earlier invoices are paid.")
+
+
 def main():
     st.set_page_config(page_title="Negotiate payment terms", page_icon="☕", layout="wide")
     st.title("Negotiate payment terms")
     st.write("Find a first delivery Maya can fund, then turn it into a proposal for Priya.")
 
     original_days, source = read_original_terms()
+    original_days = st.session_state.get("steamline_confirmed_payment_days", original_days)
+    scenario = st.session_state.get("steamline_payment_scenario")
+    selected_days = scenario["days"] if scenario else original_days
     if original_days is not None:
         st.caption(f"Priya requested {original_days} days from invoice. The comparison covers the first delivery only.")
     else:
@@ -120,19 +142,29 @@ def main():
             st.caption("Include costs paid before the customer pays. Fixed costs (e.g. courier) stay in full for a trial.")
         with payment:
             limit = st.number_input("Maximum of Maya’s own cash (£)", min_value=0.0, value=2000.0)
-            days = st.number_input("Balance payment terms (days from invoice)", min_value=0, value=original_days, step=1)
+            days = st.number_input("Balance payment terms (days from invoice)", min_value=0, value=selected_days,
+                                   step=1, key=f"counteroffer_payment_days_{selected_days}")
+            if scenario and days == selected_days:
+                label = " · Illustrative demo" if scenario["sample"] else ""
+                st.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
+            elif days != original_days:
+                st.caption("Manual scenario · Not agreed")
         proposed_date = st.date_input("Proposed delivery date (optional)", value=None)
     st.caption("Use actual GBP cash costs including VAT where payable and the total customer invoice price; "
                "this compares first-delivery funding, not profit or the wider cash forecast.")
 
     full = delivery_cost(quantity, price, variable, fixed, limit)
     st.header("Compare first-delivery options")
+    st.caption("The same upfront costs and cash limit mean the same minimum deposit for one delivery. "
+               "Longer terms tie up the remaining cash for longer.")
     st.caption(f"Full delivery upfront: {quantity:g} kg × {money(variable)}/kg + {money(fixed)} fixed = {money(full.upfront)}. "
                f"Full invoice: {quantity:g} kg × {money(price)}/kg = {money(full.invoice)}.")
-    original_col, deposit_col, trial_col = st.columns(3)
-    with original_col.container(border=True):
-        st.subheader(ORIGINAL)
-        st.caption(f"{original_days} days from invoice. No deposit assumed." if original_days is not None
+    accept_option = REVISED if days != original_days or scenario else ORIGINAL
+    timing = (f"{days} days from invoice" if days else "on the invoice date") if days is not None else None
+    accept_col, deposit_col, trial_col = st.columns(3)
+    with accept_col.container(border=True):
+        st.subheader(accept_option)
+        st.caption(f"Payment {timing}. No deposit assumed." if timing is not None
                    else "No deposit assumed; payment terms need confirmation.")
         st.metric("Own cash needed upfront", money(full.upfront))
         if full.shortfall:
@@ -146,7 +178,12 @@ def main():
         st.write(f"{full.deposit_percent:,.2f}% of the invoice." if full.deposit_percent is not None
                  else "Deposit percentage unavailable: invoice value is zero.")
         if full.deposit_covers_gap:
-            st.write(f"**{money(full.balance_after_deposit)}** payable later.")
+            if full.balance_after_deposit and timing:
+                st.write(f"**{money(full.balance_after_deposit)}** payable {timing}.")
+            elif full.balance_after_deposit:
+                st.write(f"**{money(full.balance_after_deposit)}** remaining; payment timing needs confirmation.")
+            else:
+                st.write("No remaining balance.")
             st.success(f"Own cash needed: {money(full.upfront - full.shortfall)}.")
         else:
             st.error("The deposit needed exceeds the full invoice value. This option cannot cover the gap.")
@@ -161,22 +198,21 @@ def main():
         elif trial.shortfall:
             st.error(f"{money(trial.shortfall)} over your cash limit.")
         else:
-            st.success(f"Fits without a deposit. {money(trial.invoice)} payable later.")
+            st.success(f"Fits without a deposit. {money(trial.invoice)} "
+                       f"{f'payable {timing}.' if timing else 'remaining; payment timing needs confirmation.'}")
 
+    show_repeat_delivery_risk(days)
     st.header("Draft a message to Priya")
-    option = st.radio("Choose an option to draft", [ORIGINAL, DEPOSIT, TRIAL], index=1, horizontal=True)
+    option = st.radio("Choose an option to draft", [accept_option, DEPOSIT, TRIAL], index=1, horizontal=True)
     if option == DEPOSIT and not full.deposit_covers_gap:
         st.warning("No deposit counteroffer fits these inputs. Try a smaller delivery or revise the costs or price.")
         return
     if option == TRIAL and (trial_quantity >= quantity or trial.shortfall):
         st.warning("Reduce the trial quantity or revise the inputs before drafting this offer.")
         return
-    if option != ORIGINAL and days != original_days:
-        st.caption("The draft uses the edited payment terms, not the original enquiry’s terms.")
-    draft_days = original_days if option == ORIGINAL else days
-    suggested = reply(option, quantity, price, full, trial_quantity, trial, draft_days, proposed_date)
+    suggested = reply(option, quantity, price, full, trial_quantity, trial, days, proposed_date)
     draft_key = sha256(suggested.encode()).hexdigest()[:16]
-    st.caption("Changing the selected terms or quantity regenerates the draft.")
+    st.caption("Changing the selected terms or quantity regenerates the draft. Nothing is sent; review and send it yourself.")
     draft = st.text_area("Edit the message", value=suggested, height=245, key=f"draft_{draft_key}")
     st.caption("After editing, click outside the draft or press Ctrl+Enter to update the preview. "
                "Use the copy icon in the upper-right corner of the preview.")

@@ -24,8 +24,8 @@ streamlit run app.py
 
 Open `http://localhost:8501` and use the sidebar to switch pages without leaving the Streamlit session.
 In **Understand the offer**, paste a WhatsApp transcript or load the labelled sample, then choose
-**Apply to scenario**. **Price the order** shows the applied payment timing alongside the original
-enquiry’s term. Applying a scenario does not mark it as agreed or change pricing inputs.
+**Apply to scenario**. Pricing, Forecast and Counteroffer can use that timing. Applying a scenario
+does not mark it as agreed or change pricing inputs.
 
 ## Workflow 1: Understand the offer
 
@@ -58,7 +58,9 @@ streamlit run pages/3_Cash_Forecast.py
 
 The forecast opens with the last daily bank close, selected baseline cash movements, and
 two illustrative Steamline deliveries. Edit or delete those rows and add any missing receipts,
-payments or deliveries. Cash amounts include any payable VAT.
+payments or deliveries. Cash amounts include any payable VAT. The chart compares the original and
+revised cash timelines with business as usual, through the final revised receipt or a later forecast
+end date. Select a receipt to see both dates. The revised term can also be entered manually.
 
 ## Workflow 4: Negotiate payment terms
 
@@ -66,9 +68,11 @@ payments or deliveries. Cash amounts include any payable VAT.
 streamlit run pages/4_Counteroffer.py
 ```
 
-Set the cash you can commit and compare the original terms, a deposit and a smaller trial
+Set the cash you can commit and compare accepting the selected terms, a deposit and a smaller trial
 before drafting a message. The default deal is the labelled £2,000 cash-limit example;
-the payment term defaults to Priya’s forwarded enquiry.
+enter the payment term manually if you have not applied a scenario from Offer. Run Forecast in the
+same session to see the repeat-delivery cash exposure at matching terms; the minimum deposit on
+this page only covers the first delivery.
 
 The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
