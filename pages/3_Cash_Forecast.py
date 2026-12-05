@@ -189,12 +189,14 @@ def forecast_summary(days, minimum):
     }
 
 
-def costs_overlap(events):
+def costs_overlap(events, payments=None):
     deliveries = list(zip(events[::2], events[1::2]))
+    costs = [(index, cost) for index, (cost, _) in enumerate(deliveries, 1) if cost.amount < 0]
+    costs.extend((index, cost) for index, cost in (payments or ()) if index is not None and cost.amount < 0)
     return any(
-        other_cost.amount < 0 and cost.date <= other_cost.date <= receipt.date
-        for index, (cost, receipt) in enumerate(deliveries) if cost.amount < 0 and receipt.amount > 0
-        for other_index, (other_cost, _) in enumerate(deliveries) if index != other_index
+        cost.date <= other_cost.date <= receipt.date
+        for index, cost in costs if (receipt := deliveries[index - 1][1]).amount > 0
+        for other_index, other_cost in costs if index != other_index
     )
 
 
@@ -244,6 +246,44 @@ def show_shortfall(scenario, days, minimum):
             cash_table(prior)
 
 
+def show_schedule_evidence(evidence):
+    if not evidence:
+        return
+    with st.expander("Offer evidence · cadence, terms and payment clock", expanded=True):
+        for item in (evidence["original"], evidence["follow_up"]):
+            if item:
+                st.write(f"{item['frequency']} — “{item['quote']}” · {item['source']} · {item['status']}")
+        for term in evidence["terms"]:
+            st.write(f"{term['days']} days — “{term['quote']}” · Clock: “{term['clock']}” · "
+                     f"{term['source']} · {term['status']}")
+        if evidence["record_dates"]:
+            st.write("Enquiry dates: " + " · ".join(evidence["date_quotes"]))
+        if evidence["question"]:
+            st.write(f"Open question: {evidence['question']}")
+
+
+def pricing_payment_events(rows, start):
+    dated, omitted = [], []
+    for row in rows:
+        day, amount = row["date"], row["amount"]
+        delivery = row["delivery"]
+        label = f"Delivery {delivery}" if delivery else "One-off"
+        description = f"{label}: {row['description']}"
+        if day is None or amount is None or day < start:
+            omissions = []
+            if day is None:
+                omissions.append("date unknown")
+            elif day < start:
+                omissions.append("date precedes forecast start")
+            if amount is None:
+                omissions.append("amount unknown")
+            omitted.append(f"{description} ({', '.join(omissions)}) — {row['source']}")
+        else:
+            dated.append((delivery, CashEvent(day, description, -money(amount),
+                                              f"{row['status']} · {row['source']}")))
+    return dated, omitted
+
+
 def main():
     st.set_page_config(page_title="Forecast the cash gap", page_icon="☕", layout="wide")
     st.title("Forecast the cash gap")
@@ -278,8 +318,8 @@ def main():
                        AMOUNT: st.column_config.NumberColumn(AMOUNT, format="%.2f")},
     )
     st.header("Steamline deliveries")
-    st.caption("The starting two deliveries are illustrative, not confirmed amounts, dates or deliveries. "
-               "Replace or remove them, and add a row for each delivery. Enter costs and invoice values as positive amounts.")
+    schedule = st.session_state.get("steamline_schedule_evidence")
+    show_schedule_evidence(schedule)
     original_days = st.session_state.get("steamline_confirmed_payment_days", TERMS_DAYS)
     scenario = st.session_state.get("steamline_payment_scenario")
     selected_days = scenario["days"] if scenario else 90
@@ -292,16 +332,45 @@ def main():
         st.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
     else:
         st.caption("Manual scenario · Not agreed")
-    first_invoice = max(start, date(2027, 1, 11))
-    next_invoice = first_invoice + timedelta(days=7)
+    plan = st.session_state.get("steamline_cash_out")
+    current_schedule = {key: schedule[key] for key in ("original", "demo_dates", "record_dates")} if schedule else None
+    if plan and plan["schedule"] != current_schedule:
+        st.warning("The Offer delivery plan has changed. Reopen Pricing to update its cash payments.")
+        plan = None
+    use_pricing = plan and st.checkbox("Use dated cash payments from Pricing", value=True)
+    dates = (schedule["record_dates"] or schedule["demo_dates"]) if schedule else None
+    cadence = schedule["original"] if schedule else None
+    if dates is None:
+        first_invoice = max(start, date(2027, 1, 11))
+        dates = (first_invoice,) if cadence and cadence["frequency"] == "One-off" else (
+            first_invoice, first_invoice + timedelta(days=(cadence["interval"] if cadence else None) or 7),
+        )
+    dated, omitted = pricing_payment_events(plan["rows"], start) if use_pricing else ([], [])
+    supplier_events = [event for _, event in dated]
+    if use_pricing:
+        dates = plan["dates"]
+        st.caption("Using Pricing's delivery plan and dated supplier payments. The receipt rows below use Pricing’s "
+                   "zero-rated selling price and assume invoicing on delivery; edit invoice dates and values here if needed.")
+        if omitted:
+            with st.expander("Incomplete cash forecast · Pricing payments not plotted", expanded=True):
+                for item in omitted:
+                    st.warning(item)
+    else:
+        st.caption("Starting order amounts are illustrative. Invoices are assumed raised on delivery; edit receipts "
+                   "and costs here. Enter costs and invoice values as positive amounts.")
+    st.caption("Delivery dates and count are assumptions unless explicitly sourced in the Offer evidence.")
     orders = st.data_editor(
         to_editor(
-            [("Delivery 1", first_invoice, 6000.0, first_invoice, 8000.0, None),
-             ("Delivery 2", next_invoice, 6000.0, next_invoice, 8000.0, None)],
+            [(f"Delivery {index}", day, 0.0 if use_pricing else 6000.0,
+              day, float(plan["revenue"]) if use_pricing else 8000.0, None)
+             for index, day in enumerate(dates, 1)],
             [ORDER, COST_DATE, COST, INVOICE_DATE, INVOICE, PAYMENT],
             [COST_DATE, INVOICE_DATE, PAYMENT],
         ),
-        num_rows="dynamic", hide_index=True, key="steamline_inputs",
+        num_rows="fixed" if use_pricing else "dynamic", hide_index=True,
+        key="steamline_pricing_inputs" if use_pricing else "steamline_inputs",
+        column_order=[ORDER, INVOICE_DATE, INVOICE, PAYMENT] if use_pricing else None,
+        disabled=[ORDER, COST_DATE, COST] if use_pricing else False,
         column_config={
             COST_DATE: editable_date(COST_DATE, start), INVOICE_DATE: editable_date(INVOICE_DATE, start),
             PAYMENT: editable_date("Original payment date override", start,
@@ -323,10 +392,10 @@ def main():
         results.error(str(error))
         return
 
-    end = max([horizon, *(event.date for event in baseline + original_events + revised_events)])
+    end = max([horizon, *(event.date for event in baseline + original_events + revised_events + supplier_events)])
     base_days = daily_balances(close.amount, start, end, baseline)
-    original_forecast = daily_balances(close.amount, start, end, baseline + original_events)
-    revised_forecast = daily_balances(close.amount, start, end, baseline + revised_events)
+    original_forecast = daily_balances(close.amount, start, end, baseline + original_events + supplier_events)
+    revised_forecast = daily_balances(close.amount, start, end, baseline + revised_events + supplier_events)
     original_label = f"Original offer · {original_days} days"
     revised_label = f"Revised offer · {revised_days} days"
     comparisons = (
@@ -338,15 +407,16 @@ def main():
         "delivery_count": len(original_events) // 2,
         "buffer": minimum,
         "terms": {
-            original_days: {**comparisons[1][2], "overlap": costs_overlap(original_events)},
-            revised_days: {**comparisons[2][2], "overlap": costs_overlap(revised_events)},
+            original_days: {**comparisons[1][2], "overlap": costs_overlap(original_events, dated)},
+            revised_days: {**comparisons[2][2], "overlap": costs_overlap(revised_events, dated)},
         },
     }
 
     with results:
         st.header("Daily closing balance")
-        st.caption("Projections use the entries below. The starting baseline is partial, "
-                   "and the two example Steamline deliveries are illustrative.")
+        st.caption("Projections use the entries below. The starting baseline is partial, and Steamline order values are estimates.")
+        if omitted:
+            st.warning("Incomplete forecast: some supplier costs from Pricing have no usable amount or date and are not plotted.")
         st.caption("Days below buffer count daily closes strictly below the buffer over the same dates for all scenarios.")
         cards = st.columns(3)
         for card, (label, days, summary) in zip(cards, comparisons):
@@ -371,7 +441,8 @@ def main():
     if original_events:
         st.subheader("Expected Steamline cash movements")
         st.caption("Original schedule. Supplier and other delivery costs are unchanged in the revised schedule.")
-        cash_table(sorted(original_events, key=lambda event: event.date))
+        cash_table(sorted((original_events[1::2] if use_pricing else original_events) + supplier_events,
+                          key=lambda event: event.date))
     with st.expander("Download the bank and baseline evidence"):
         for file in (
             close.file,

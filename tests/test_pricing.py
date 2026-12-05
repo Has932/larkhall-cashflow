@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from runpy import run_path
@@ -11,6 +12,24 @@ price_delivery = run_path(str(PAGE))["price_delivery"]
 
 
 class PricingTest(TestCase):
+    def test_cash_out_uses_assumed_supplier_terms_and_flags_missing_dates(self):
+        app = AppTest.from_file(str(PAGE)).run()
+        plan = app.session_state["steamline_cash_out"]
+        beans = [row for row in plan["rows"] if row["description"] == "Green beans"]
+        self.assertEqual([row["date"] for row in beans], [date(2027, 2, 10), date(2027, 2, 17)])
+        self.assertEqual([row["amount"] for row in beans], [Decimal("280.00")] * 2)
+        self.assertIn("Due Date 09/12/2026", beans[0]["source"])
+        self.assertIn("Assumed", beans[0]["status"])
+        carton = next(row for row in plan["rows"] if row["description"] == "Shipping cartons")
+        self.assertEqual(carton["amount"], Decimal("3.02"))
+        app.number_input(key="courier_False").set_value(15).run()
+        next(widget for widget in app.number_input if widget.label.startswith("One-off")).set_value(50).run()
+        plan = app.session_state["steamline_cash_out"]
+        missing = [row for row in plan["rows"] if row["date"] is None]
+        self.assertEqual([(row["delivery"], row["amount"]) for row in missing],
+                         [(1, Decimal("18.00")), (2, Decimal("18.00")), (None, Decimal("50.00"))])
+        self.assertTrue(any("Fiona: confirm missing" in item.value for item in app.warning))
+
     def test_illustrative_20kg_delivery(self):
         result = price_delivery(20, 15, 80, 6, 0.50, 0, 10, 20)
         self.assertEqual(result.green_kg, 25)

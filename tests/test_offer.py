@@ -1,3 +1,4 @@
+from datetime import date
 from pathlib import Path
 from unittest import TestCase
 
@@ -8,6 +9,26 @@ PAGE = Path(__file__).resolve().parents[1] / "pages" / "1_Offer.py"
 
 
 class OfferPageTest(TestCase):
+    def test_repeat_delivery_and_payment_clock_evidence(self):
+        app = AppTest.from_file(str(PAGE)).run()
+        evidence = app.session_state["steamline_schedule_evidence"]
+        self.assertEqual(evidence["original"]["quote"], "delivered weekly")
+        self.assertEqual(evidence["original"]["interval"], 7)
+        self.assertIsNone(evidence["record_dates"])
+        self.assertEqual(evidence["question"],
+                         "Would Larkhall need to fund a second delivery before Steamline pays for the first?")
+        app.text_area(key="steamline_follow_up_text").set_value(
+            "Maya: Steamline wants fortnightly deliveries. Priya asked for 90 days from delivery."
+        ).run()
+        evidence = app.session_state["steamline_schedule_evidence"]
+        self.assertEqual(evidence["follow_up"]["quote"], "fortnightly deliveries")
+        self.assertEqual(evidence["terms"][0]["quote"], "60 days from invoice")
+        self.assertEqual(evidence["terms"][1]["clock"], "from delivery")
+        self.assertFalse(any(button.label == "Apply to scenario" for button in app.button))
+        app.checkbox[0].check().run()
+        self.assertEqual(app.session_state["steamline_schedule_evidence"]["demo_dates"],
+                         (date(2027, 1, 11), date(2027, 1, 18)))
+
     def test_actual_enquiry_keeps_attribution_and_payment_start(self):
         app = AppTest.from_file(str(PAGE)).run()
         self.assertFalse(app.exception)

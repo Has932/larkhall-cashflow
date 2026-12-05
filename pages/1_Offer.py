@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from datetime import date, timedelta
 from email import policy
 from email.parser import BytesParser
 from pathlib import Path
@@ -17,6 +18,14 @@ DEMO_TRANSCRIPT = (
     "Same quantity and price."
 )
 PAYMENT_FROM_INVOICE = re.compile(r"\b(\d+) days from invoice\b")
+CLOCK = re.compile(r"\bfrom\s+(?:the\s+)?invoice(?:\s+date)?\b", re.I)
+DELIVERY_CLOCK = re.compile(r"\b(?:from|after)\s+(?:the\s+)?delivery(?:\s+date)?\b", re.I)
+PAYMENT_REQUEST = re.compile(
+    r"\b(?:asked for|requested|proposed|wants)\s+(?:payment\s+(?:in|within|at)\s+)?(\d+)\s*[- ]\s*days?\b",
+    re.I,
+)
+OPEN_FUNDING_QUESTION = "Would Larkhall need to fund a second delivery before Steamline pays for the first?"
+DEMO_FIRST_DELIVERY = date(2027, 1, 11)
 
 
 @dataclass(frozen=True)
@@ -78,12 +87,12 @@ def offer_terms(original):
     )
 
 
-def proposed_payment_term(transcript, original_days):
+def proposed_payment_term(transcript, original_days, *, require_invoice=True):
     proposals = {}
     for sentence in re.split(r"(?<=[.!?])\s+|\n+", transcript.strip()):
         if not re.search(r"\b(?:Steamline|Priya)\b", sentence, re.I):
             continue
-        if not re.search(r"\bfrom\s+(?:the\s+)?invoice(?:\s+date)?\b", sentence, re.I):
+        if require_invoice and (not CLOCK.search(sentence) or DELIVERY_CLOCK.search(sentence)):
             continue
         if re.search(r"\b(?:not|never|cannot|can't|won't)\b", sentence, re.I):
             continue
@@ -93,11 +102,7 @@ def proposed_payment_term(transcript, original_days):
             if before != original_days:
                 continue
         else:
-            request = re.search(
-                r"\b(?:asked for|requested|proposed|wants)\s+(?:payment\s+(?:in|within|at)\s+)?"
-                r"(\d+)\s*[- ]\s*days?\b",
-                sentence, re.I,
-            )
+            request = PAYMENT_REQUEST.search(sentence)
             if not request:
                 continue
             after = int(request[1])
@@ -109,7 +114,97 @@ def proposed_payment_term(transcript, original_days):
     return next(iter(proposals.items())) if len(proposals) == 1 else None
 
 
-def show_follow_up(payment_term):
+def delivery_frequency(text):
+    intervals = {
+        "daily": ("Daily", 1), "every day": ("Daily", 1),
+        "weekly": ("Weekly", 7), "every week": ("Weekly", 7),
+        "fortnightly": ("Fortnightly", 14), "every two weeks": ("Fortnightly", 14),
+        "monthly": ("Monthly", None), "every month": ("Monthly", None),
+        "one-off": ("One-off", None), "one delivery only": ("One-off", None),
+    }
+    options = {}
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text.strip()):
+        if re.search(r"\b(?:not|never|instead of|no longer)\b|\?", sentence, re.I):
+            continue
+        for mention in re.finditer(
+            r"\b(?:deliver(?:y|ies|ed)\s+(?:would be |are |will be )?(daily|weekly|fortnightly|monthly|every day|every week|every two weeks|every month)"
+            r"|(daily|weekly|fortnightly|monthly|one-off)\s+deliver(?:y|ies)|(one delivery only))\b",
+            sentence, re.I,
+        ):
+            name, interval = intervals[next(group.lower() for group in mention.groups() if group)]
+            options.setdefault(name, {"frequency": name, "interval": interval, "quote": mention[0]})
+    return next(iter(options.values())) if len(options) == 1 else None
+
+
+def collect_schedule_evidence(enquiry, transcript, confirmed_days, proposed):
+    original = delivery_frequency(enquiry)
+    follow_up = delivery_frequency(transcript)
+    for item, source, status in (
+        (original, ENQUIRY.name, "Stated in the enquiry · Not agreed"),
+        (follow_up, "Pasted WhatsApp transcript", "Reported by Maya · Not agreed"),
+    ):
+        if item:
+            item.update(source=source, status=status)
+    original_quote = PAYMENT_FROM_INVOICE.search(enquiry)[0]
+    terms = [{"days": confirmed_days, "quote": original_quote, "clock": CLOCK.search(original_quote)[0],
+              "source": ENQUIRY.name, "status": "Stated in the enquiry · Not agreed"}]
+    reported = proposed or proposed_payment_term(transcript, confirmed_days, require_invoice=False)
+    if reported:
+        days, quote = reported
+        sample = transcript.strip() == DEMO_TRANSCRIPT
+        clock = [match[0] for pattern in (CLOCK, DELIVERY_CLOCK) if (match := pattern.search(quote))]
+        terms.append({"days": days, "quote": quote, "clock": " / ".join(clock) or "Needs confirmation",
+                      "source": "Sample WhatsApp transcript" if sample else "Pasted WhatsApp transcript",
+                      "status": "Reported by Maya · Proposed by Steamline · Not agreed"
+                                + (" · Illustrative demo" if sample else "")})
+    # Only explicit delivery dates count; the date of the roaster review does not.
+    dated = list(re.finditer(r"\bdeliver(?:y|ies|ed)\s+on\s+(\d{4}-\d{2}-\d{2})\b", enquiry, re.I))
+    try:
+        record_dates = tuple(sorted({date.fromisoformat(match[1]) for match in dated})) or None
+    except ValueError:
+        record_dates = None
+    return {"original": original, "follow_up": follow_up, "terms": terms, "question": OPEN_FUNDING_QUESTION,
+            "record_dates": record_dates, "date_quotes": tuple(match[0] for match in dated)}
+
+
+def show_repeat_deliveries(enquiry, transcript, confirmed_days, proposed):
+    evidence = collect_schedule_evidence(enquiry, transcript, confirmed_days, proposed)
+    st.header("Repeat deliveries and payment clock")
+    for label, frequency in (("Original enquiry", evidence["original"]),
+                             ("Maya’s follow-up", evidence["follow_up"])):
+        if frequency:
+            st.markdown(f"**{label} · {frequency['frequency']}:** “{frequency['quote']}”")
+            st.caption(f"{frequency['source']} · {frequency['status']}")
+        else:
+            st.write(f"{label}: no unambiguous delivery frequency stated.")
+    for term in evidence["terms"]:
+        st.markdown(f"**{term['days']} days:** “{term['quote']}”  \n**Payment clock:** {term['clock']}")
+        st.caption(f"{term['source']} · {term['status']}")
+
+    st.warning(f"Open question: {evidence['question']}")
+    if evidence["record_dates"]:
+        st.caption(f"Explicit enquiry dates: {', '.join(evidence['date_quotes'])}. Check when each invoice would be raised.")
+    else:
+        st.caption("Delivery dates are not confirmed. Check when each invoice would be raised.")
+    dates = None
+    # A reported cadence does not replace the original enquiry’s schedule.
+    cadence = evidence["original"]
+    if not evidence["record_dates"] and st.checkbox("Enter a demo schedule (assumption)"):
+        first = st.date_input("Assumed first delivery date", value=DEMO_FIRST_DELIVERY)
+        if cadence and cadence["frequency"] == "One-off":
+            dates = (first,)
+        else:
+            count = st.number_input("Deliveries to model (assumption)", min_value=1, max_value=52, value=2)
+            interval = cadence["interval"] if cadence else None
+            if interval is None:
+                interval = st.number_input("Days between deliveries (assumption)", min_value=1, max_value=365, value=7)
+            dates = tuple(first + timedelta(days=i * interval) for i in range(count))
+        st.caption("Demo dates and delivery count are assumptions. The forecast assumes invoices are raised on delivery unless edited.")
+    evidence["demo_dates"] = dates
+    st.session_state["steamline_schedule_evidence"] = evidence
+
+
+def show_follow_up(payment_term, enquiry):
     original = PAYMENT_FROM_INVOICE.search(payment_term.source)
     original_days = int(original[1])
     st.session_state["steamline_confirmed_payment_days"] = original_days
@@ -148,6 +243,7 @@ def show_follow_up(payment_term):
         st.success(f"Applied to scenario: {active['days']} days{label}. "
                    f"The original term is still {original_days} days; no change has been marked as agreed.")
         st.caption("Open Price the order in this app’s sidebar to use this scenario in the same session.")
+    show_repeat_deliveries(enquiry, transcript, original_days, proposal)
 
 
 def show_invoice_comparison():
@@ -194,6 +290,7 @@ def main():
     st.set_page_config(page_title="Understand the offer", page_icon="☕", layout="wide")
     st.title("Understand the offer")
     st.write("What is Steamline asking you to commit to, and what should you clarify before you reply?")
+    st.session_state.pop("steamline_schedule_evidence", None)
     try:
         maya_note, original = read_enquiry()
         terms = offer_terms(original)
@@ -238,7 +335,7 @@ def main():
                "Use the copy icon in the upper-right corner of the preview.")
     st.code(draft, language=None, wrap_lines=True)
 
-    show_follow_up(terms[-1])
+    show_follow_up(terms[-1], original)
 
 
 if __name__ == "__main__":

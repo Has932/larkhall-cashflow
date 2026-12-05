@@ -14,6 +14,27 @@ daily_balances = forecast["daily_balances"]
 
 
 class CashForecastTest(TestCase):
+    def test_forecast_consumes_sourced_dates_amounts_and_status_from_other_pages(self):
+        app = AppTest.from_file(str(PAGE.parents[1] / "app.py")).run()
+        app.checkbox[0].check().run()
+        app.date_input[0].set_value(date(2027, 1, 25)).run()
+        next(button for button in app.button if button.label == "Load sample WhatsApp message").click().run()
+        next(button for button in app.button if button.label == "Apply to scenario").click().run()
+        app.switch_page("pages/2_Pricing.py").run()
+        self.assertFalse(app.exception)
+        app.switch_page("pages/3_Cash_Forecast.py").run()
+        self.assertFalse(app.exception)
+        self.assertEqual(app.dataframe[0].value["Date"].tolist(), ["26 March 2027", "25 April 2027"])
+        schedule = next(item for item in app.expander if item.label.startswith("Offer evidence"))
+        self.assertTrue(any("delivered weekly" in item.value for item in schedule.markdown))
+        supplier_table = next(table.value for table in app.dataframe
+                              if "Description" in table.value and "Delivery 1: Green beans" in table.value["Description"].tolist())
+        beans = supplier_table.loc[supplier_table["Description"] == "Delivery 1: Green beans"].iloc[0]
+        self.assertEqual((beans["Date"], beans["Cash amount (£)"]), ("24 February 2027", "-£280.00"))
+        self.assertIn("Assumed", beans["Source"])
+        self.assertTrue(any("Courier" in item.value and "amount unknown" in item.value for item in app.warning))
+        self.assertFalse(any("£6,000.00" in amount for amount in supplier_table["Cash amount (£)"]))
+
     def test_illustrative_march_to_may_cash_gap(self):
         opening = Decimal(10000)
         minimum = Decimal(4000)

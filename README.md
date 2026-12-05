@@ -26,6 +26,9 @@ Open `http://localhost:8501` and use the sidebar to switch pages without leaving
 In **Understand the offer**, paste a WhatsApp transcript or load the labelled sample, then choose
 **Apply to scenario**. Pricing, Forecast and Counteroffer can use that timing. Applying a scenario
 does not mark it as agreed or change pricing inputs.
+Offer also shares the delivery cadence, open questions and any explicitly labelled demo schedule.
+In Pricing, review **Cash payments by delivery** before opening Forecast. Forecast uses dated
+Pricing payments when available, flags missing amounts or dates, and can switch back to manual inputs.
 
 ## Workflow 1: Understand the offer
 
@@ -49,6 +52,10 @@ Enter one delivery’s quantity and proposed selling price. The calculator uses 
 and shows gaps where a Steamline-specific cost is unknown. Select **Illustrative test case**
 for the separately labelled 20 kg example. When running separately, enter the revised
 payment term manually; standalone servers do not share session state.
+Cash timing is separate from ex-VAT economics: the cash plan includes applicable VAT and separates
+recurring supplier payments from one-off setup. Bluebell and Pressmark dates are projections based
+on historical invoice terms, not confirmed Steamline supplier commitments. Edit them from actual bills
+when available. Bulk purchases and courier terms may differ from the assumptions.
 
 ## Workflow 3: Forecast the cash gap
 
