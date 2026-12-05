@@ -6,7 +6,6 @@ from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
 
-import pandas as pd
 import streamlit as st
 
 
@@ -14,17 +13,38 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from larkhall.branding import wordmark
 from larkhall.calcs import (
     CashEvent, cash_out_rows, day_label, forecast_summary, latest_closing_balance, money, pounds,
     pre_receipt_payments, price_delivery, pricing_payment_events, repeat_funding_review, seed_baseline, supplier_spend,
 )
 from larkhall.deal_questions import FREQUENCY_KEY, REPEAT, TRIAL, show_deal_questions
+from larkhall.decision_charts import cash_chart, upfront_chart
 from larkhall.records import ENQUIRY, MONTHLY_KG, PILGRIM_INVOICES, delivery_frequency, read_enquiry
 from larkhall.reviews import fiona_review, load_review, save_review, serialisable_forecast, supporting_downloads
 
 
 RECORDS = ROOT / "clients/larkhall"
 DEMO = "Illustrative £12,000 repeat-delivery example"
+TERMS_KEY = "decision_terms"
+DEPOSIT_KEY = "decision_deposit"
+COMPARISON_KEY = "decision_previous"
+
+
+def order_events(invoices, terms, invoice_value, deposit_pct, dated, start, source):
+    deposit = money(invoice_value * Decimal(deposit_pct) / 100)
+    events = []
+    for index, invoice in enumerate(invoices, 1):
+        first_cost = min([invoice, *(event.date for batch, event in dated
+                                    if batch == index or (batch is None and index == 1))])
+        events.extend([
+            CashEvent(max(start, first_cost - timedelta(days=1)),
+                      f"Delivery {index}: proposed {deposit_pct}% deposit", deposit,
+                      "Proposal assumes deposit is received before fulfilment costs; not agreed"),
+            CashEvent(invoice + timedelta(days=terms), f"Delivery {index}: Steamline receipt",
+                      invoice_value - deposit, f"Estimate: {day_label(invoice)} assumed invoice + {terms} days; {source}"),
+        ])
+    return events
 
 
 def show_sources(original, cadence, timing):
@@ -135,6 +155,7 @@ def decision_review(alert, inputs, opening_source, buffer, terms, omitted):
 
 def main():
     st.set_page_config(page_title="Deal or no deal?", page_icon="☕", layout="wide")
+    wordmark()
     st.title("Deal or no deal?")
     st.write("Can Larkhall fund Steamline’s order without falling below Maya’s cash buffer?")
     try:
@@ -187,14 +208,29 @@ def main():
         st.caption(f"Payment clock: “{quote[0]}” · {ENQUIRY.name}. The enquiry does not say when to issue invoices.")
     else:
         st.warning("Payment clock unclear. This estimate starts from the invoice date you assume.")
+    controls_context = (demo, timing["days"] if timing else None)
+    if st.session_state.get("decision_controls_context") != controls_context:
+        st.session_state["decision_controls_context"] = controls_context
+        st.session_state[TERMS_KEY] = defaults.get("days", timing["days"] if timing and not demo else original_days)
+        st.session_state[DEPOSIT_KEY] = defaults.get("deposit_pct", 0)
+        st.session_state.pop(COMPARISON_KEY, None)
+    st.header("Explore the deal")
+    st.caption(f"Original-offer baseline: {original_days} days from invoice · repeat deliveries · "
+               "0% deposit modelled (none stated). Delivery and invoice dates are estimates.")
+    st.caption("Quick comparison · payment terms")
+    term_buttons = st.columns(2)
+    for col, days in zip(term_buttons, (60, 90)):
+        col.button(f"{days} days", on_click=st.session_state.__setitem__, args=(TERMS_KEY, days), width="stretch")
     a, b, c = st.columns(3)
-    terms = a.number_input("Payment days from invoice", min_value=0,
-                           value=defaults.get("days", timing["days"] if timing and not demo else original_days))
-    if terms != original_days:
-        a.caption("Revised scenario · not agreed")
+    terms = a.number_input("Payment days from invoice", min_value=0, max_value=max(365, original_days),
+                           key=TERMS_KEY)
+    choice = b.radio("Compare delivery frequency", [TRIAL, REPEAT], index=1, key=FREQUENCY_KEY)
+    deposit_pct = c.number_input("Deposit (%)", min_value=0, max_value=100, step=5, key=DEPOSIT_KEY)
+    if terms != original_days or deposit_pct or choice == TRIAL:
+        st.caption("Maya’s proposed alternative · not agreed. The original Steamline enquiry is unchanged.")
+    b, c = st.columns(2)
     buffer_default = 3000 if demo else forecast["buffer"] if forecast.get("decision_basis") else 4000
-    buffer = money(b.number_input("Maya’s cash buffer (£)", min_value=0.0,
-                                  value=float(defaults.get("buffer", buffer_default))))
+    buffer = money(b.number_input("Maya’s cash buffer (£)", min_value=0.0, value=float(defaults.get("buffer", buffer_default))))
     schedule_dates = (schedule["record_dates"] or schedule["demo_dates"]) if schedule else None
     plan_dates = tuple(date.fromisoformat(day) if isinstance(day, str) else day for day in plan["dates"]) if plan else ()
     default_dates = (date(2027, 1, 5), date(2027, 2, 5)) if demo else (
@@ -208,9 +244,6 @@ def main():
         default_dates[0], default_dates[0] + timedelta(days=(cadence or {}).get("interval") or 7),
     )
     invoices = tuple(first + (day - dates[0]) for day in dates)
-    choice = st.radio("Compare delivery frequency", [TRIAL, REPEAT], index=1, horizontal=True, key=FREQUENCY_KEY)
-    if choice == TRIAL:
-        st.caption("One trial is Maya’s proposed alternative. The original Steamline enquiry is unchanged.")
     try:
         opening, start, opening_source, baseline, rows, invoice_value = forecast_inputs(demo, plan, dates, basis, basis_source)
     except (OSError, ValueError) as error:
@@ -224,50 +257,72 @@ def main():
                   "status": "Assumed repeat of the first batch’s timing"}
                  for row in rows if row["delivery"] == 1]
     dated, omitted = pricing_payment_events(rows, start)
-    events = []
-    for index, invoice in enumerate(invoices, 1):
-        receipt = invoice + timedelta(days=terms)
-        events += [
-            CashEvent(invoice, f"Delivery {index}: cost placeholder", Decimal(0), ""),
-            CashEvent(receipt, f"Delivery {index}: Steamline receipt", invoice_value,
-                      f"Estimate: {day_label(invoice)} assumed invoice + {terms} days; "
-                      + ("illustrative amount" if demo else "Pricing’s proposed invoice value" if plan else "LCR-1265.pdf comparison")),
-        ]
+    source = "illustrative amount" if demo else "Pricing’s proposed invoice value" if plan else "LCR-1265.pdf comparison"
+    events = order_events(invoices, terms, invoice_value, deposit_pct, dated, start, source)
+    original_events = order_events(invoices, original_days, invoice_value, 0, dated, start, source)
     horizon = date.fromisoformat(str(basis["end"])) if basis else date(2027, 3, 31)
-    end = max(horizon, *(event.date for event in events + baseline), *(event.date for _, event in dated))
+    end = max(horizon, invoices[-1] + timedelta(days=max(90, terms, original_days)),
+              *(event.date for event in baseline), *(event.date for _, event in dated))
     first_days, repeat_days, alert = repeat_funding_review(opening, start, end, buffer, baseline, events, dated)
+    _, original_path, _ = repeat_funding_review(opening, start, end, buffer, baseline, original_events, dated)
+    scale_paths = [original_path, first_days, repeat_days]
+    for comparison_terms in {60, 90} - {terms}:
+        comparison = order_events(invoices, comparison_terms, invoice_value, deposit_pct, dated, start, source)
+        scale_paths.extend(repeat_funding_review(opening, start, end, buffer, baseline, comparison, dated)[:2])
     single, repeated = forecast_summary(first_days, buffer), forecast_summary(repeat_days, buffer)
     active_rows = rows if choice == REPEAT else [row for row in rows if row["delivery"] in (None, 1)]
     selected_payments, active_omitted = (dated, omitted) if choice == REPEAT else pricing_payment_events(active_rows, start)
     first_receipt = events[1].date
     before = pre_receipt_payments(selected_payments, first_receipt)
+    upfront = supplier_spend(before)
     active_alert = alert if choice == REPEAT else None
+    previous = st.session_state.get(COMPARISON_KEY)
+    st.session_state[COMPARISON_KEY] = terms, first_receipt, choice, upfront
+    highlight = None
+    updates = []
+    if previous and previous[:3] != (terms, first_receipt, choice):
+        previous_terms, previous_receipt, previous_choice, previous_upfront = previous
+        movement = (first_receipt - previous_receipt).days
+        if terms != previous_terms and movement:
+            highlight = first_receipt
+            updates.append(f"First payment moves {abs(movement)} days {'later' if movement > 0 else 'earlier'}.")
+        if choice != previous_choice:
+            updates.append(f"Upfront spend: {pounds(previous_upfront)} → {pounds(upfront)}.")
     spend, paid, risk = st.columns(3)
-    spend.metric("Steamline cash out before first receipt", pounds(supplier_spend(before)))
+    spend.metric("Upfront supplier spend", pounds(upfront))
     spend.caption("Known and estimated deal payments only; excludes ordinary payroll and bills.")
-    categories = {}
-    for _, event in before:
-        name = event.description.partition(": ")[2]
-        category = ("Packaging" if name in ("1 kg bags", "Shipping cartons") else
-                    "Delivery" if name.startswith("Courier") else name)
-        categories[category] = categories.get(category, Decimal(0)) - event.amount
-    if categories:
-        spend.caption(" · ".join(f"{category}: {pounds(amount)}" for category, amount in categories.items()))
-    paid.metric("First customer payment · estimate", pounds(invoice_value))
+    paid.metric("First invoice balance · estimate", pounds(events[1].amount))
     paid.caption(f"{day_label(first_receipt)} · {terms} days from {day_label(first)} assumed invoice")
+    if deposit_pct:
+        paid.caption(f"{pounds(events[0].amount)} deposit per delivery · {pounds(invoice_value)} total per invoice.")
+        st.caption("Deposits offset cash required but do not change supplier spend. If a deposit and supplier cost "
+                   "share a day, verify the deposit clears before spending; the chart uses daily closes.")
     risk.metric(f"Lowest projected cash · {choice}", pounds((repeated if choice == REPEAT else single)["lowest"]))
     risk.caption(f"Cash buffer: {pounds(buffer)}")
+    for update in updates:
+        st.markdown(f'<div role="status" class="larkhall-update">{update}</div>', unsafe_allow_html=True)
     if active_omitted:
         st.warning("Upfront total is incomplete. Unknown or out-of-range supplier payments are not plotted.")
         with st.expander("Missing costs and dates"):
             for item in active_omitted:
                 st.write(item)
-    voice_context = sha256(repr((choice, opening, buffer, before, active_rows, invoices, baseline, first_receipt)).encode()).hexdigest()
+    st.header("Cash-flow forecast")
+    st.caption("Hover or tap a marker for the date, amount and source. Markers follow your scenario.")
+    active_days = repeat_days if choice == REPEAT else first_days
+    active_orders = events if choice == REPEAT else events[:2]
+    markers = [("Supplier payment", event) for _, event in selected_payments]
+    markers += [("Payroll", event) for event in baseline
+                if any(word in event.description.lower() for word in ("payroll", "wages", "salary"))]
+    markers += [("First invoice balance", events[1])]
+    markers += [("Deposit", event) for event in active_orders[::2] if event.amount]
+    cash_chart(original_path, active_days, scale_paths, buffer, markers, highlight)
+    upfront_chart(before)
+    voice_context = sha256(repr((choice, opening, buffer, before, active_rows, invoices, baseline, events[:2])).encode()).hexdigest()
     show_deal_questions(choice=choice, delivery_count=len(invoices), before=before, rows=active_rows,
-                        first_receipt=first_receipt, omitted=active_omitted,
+                        first_receipt=first_receipt, omitted=active_omitted, deposit_pct=deposit_pct,
                         review_required=bool(active_alert), context=voice_context)
     st.header("Cash timeline")
-    timeline = [row for _, row in selected_payments] + (events[1::2] if choice == REPEAT else events[1:2])
+    timeline = [row for _, row in selected_payments] + [event for event in active_orders if event.amount or event in events[1::2]]
     timeline += [event for event in baseline if event.date <= first_receipt]
     st.dataframe([{"Date": day_label(row.date), "Cash movement": row.description,
                    "Cash (£)": pounds(row.amount), "Source / status": row.source}
@@ -284,13 +339,6 @@ def main():
     for name, summary in ((TRIAL, single), (REPEAT, repeated)):
         st.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
                  f"{summary['days_below']} days below the buffer.")
-    active_days = repeat_days if choice == REPEAT else first_days
-    chart = pd.DataFrame({
-        "Date": pd.to_datetime([row.date for row in active_days]),
-        choice: [float(row.closing) for row in active_days],
-        "Cash buffer": float(buffer),
-    })
-    st.line_chart(chart, x="Date", y=[choice, "Cash buffer"], height=260)
     sentence, verdict = decision_summary(single, repeated, buffer, choice, alert, demo=demo)
     st.write(sentence)
     st.caption(verdict)
@@ -299,7 +347,7 @@ def main():
         supporting_downloads([opening_source, *(row.source for row in timeline),
                               "LCR-1265.pdf" if not demo else ""], prefix="decision_evidence")
     if active_alert:
-        review_inputs = dict(workflow="decision", demo=demo, plan=plan, days=terms, buffer=str(buffer),
+        review_inputs = dict(workflow="decision", demo=demo, plan=plan, days=terms, deposit_pct=deposit_pct, buffer=str(buffer),
                              invoice=first.isoformat(), invoices=invoices, events=events, dated=dated,
                              baseline=baseline, opening=str(opening), basis=basis, opening_source=opening_source)
         try:

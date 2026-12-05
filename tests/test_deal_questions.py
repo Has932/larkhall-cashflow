@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
+import pyarrow as pa
 from streamlit.testing.v1 import AppTest
 
 from larkhall.deal_questions import transcribe_audio
@@ -32,6 +33,11 @@ def fake_upload(transcript):
     return audio
 
 
+def chart_spend(app):
+    chart = app.get("vega_lite_chart")[1].proto
+    return sum(pa.ipc.open_stream(chart.data.data).read_all()["Spend"].to_pylist())
+
+
 class DealVoiceTest(TestCase):
     def test_speech_explanation_retry_and_confirmed_trial(self):
         speech = FakeSpeech()
@@ -51,6 +57,7 @@ class DealVoiceTest(TestCase):
 
             submit_recorded("Why is my upfront spend higher than the cost of the first delivery?")
             self.assertIn("Upfront spend is £8,000", speech.spoken[-1])
+            self.assertEqual(chart_spend(app), 8000)
             self.assertIn("Delivery 2 adds £4,000 on 5 February 2027", speech.spoken[-1])
             self.assertIn("Illustrative test case", speech.spoken[-1])
             self.assertTrue(any("](#cash-timeline)" in line.value for line in app.markdown))
@@ -75,6 +82,7 @@ class DealVoiceTest(TestCase):
             self.assertEqual(app.metric[2].value, "£5,000.00")
             self.assertFalse(app.dataframe[0].value["Cash movement"].str.startswith("Delivery 2:").any())
             self.assertIn("£4,000, £4,000 less than before", speech.spoken[-1])
+            self.assertEqual(chart_spend(app), 4000)
             self.assertTrue(any("original Steamline enquiry is unchanged" in line.value for line in app.markdown))
             self.assertNotIn("decision_review", app.query_params)
 

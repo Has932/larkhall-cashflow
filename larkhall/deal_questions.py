@@ -31,7 +31,7 @@ def cash_phrase(amount):
     return pounds(amount).removesuffix(".00")
 
 
-def answer_upfront(before, rows, first_receipt, omitted):
+def answer_upfront(before, rows, first_receipt, omitted, deposit_pct=0):
     upfront = supplier_spend(before)
     first = [row for row in rows if row["delivery"] == 1 and row["amount"] is not None]
     first_total = sum(money(row["amount"]) for row in first)
@@ -44,7 +44,8 @@ def answer_upfront(before, rows, first_receipt, omitted):
         group.append((index, event))
     lines = [
         f"The first delivery has {cash_phrase(first_total)} in known costs. "
-        f"Upfront spend is {cash_phrase(upfront)} in the model, before the first Steamline receipt on "
+        f"Upfront spend is {cash_phrase(upfront)} in the model, before the first Steamline "
+        f"{'invoice balance' if deposit_pct else 'receipt'} on "
         f"{day_label(first_receipt)}.",
         f"{cash_phrase(first_paid)} of the first delivery is scheduled before that receipt.",
     ]
@@ -59,6 +60,8 @@ def answer_upfront(before, rows, first_receipt, omitted):
     statuses = list(dict.fromkeys(event.source for _, event in before))
     if statuses:
         lines.append("Timing evidence: " + "; ".join(statuses) + ".")
+    if deposit_pct:
+        lines.append("The proposed deposit helps fund the deal but does not reduce these supplier costs.")
     if omitted:
         missing = list(dict.fromkeys(re.sub(r"^(?:Delivery \d+|One-off): ", "", item.split(" — ", 1)[0])
                                      for item in omitted))
@@ -81,12 +84,12 @@ def set_reply(state, spoken, client):
             state["error"] = str(error)
 
 
-def submit_question(state, transcript, client, before, rows, first_receipt, omitted):
+def submit_question(state, transcript, client, before, rows, first_receipt, omitted, deposit_pct):
     state.update(transcript=transcript, intent=intent(transcript))
     for key in ("audio", "answer", "error", "editing"):
         state.pop(key, None)
     if state["intent"] == EXPLAIN:
-        set_reply(state, answer_upfront(before, rows, first_receipt, omitted), client)
+        set_reply(state, answer_upfront(before, rows, first_receipt, omitted, deposit_pct), client)
     elif state["intent"] is None:
         state["error"] = ("This demo can explain why upfront spend differs from the first delivery’s cost, "
                           "or understand “Make it one trial delivery.”")
@@ -102,7 +105,8 @@ def apply_trial(upfront):
     st.session_state[CHANGE_STATE] = upfront
 
 
-def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, omitted, review_required, context):
+def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, omitted, deposit_pct,
+                        review_required, context):
     st.header("Ask about this deal")
     st.caption("Ask why upfront spend is higher than the cost of the first delivery, "
                "or say “Make it one trial delivery.”")
@@ -113,6 +117,7 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
         state.clear()
         state.update(generation=generation + 1, context=context)
     generation = state["generation"]
+    answer_inputs = client, before, rows, first_receipt, omitted, deposit_pct
     if CHANGE_STATE in st.session_state:
         before_change = st.session_state.pop(CHANGE_STATE)
         after_change = supplier_spend(before)
@@ -133,7 +138,7 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
             for key in ("transcript", "intent", "editing", "answer", "audio", "error"):
                 state.pop(key, None)
             try:
-                submit_question(state, transcribe_audio(client, audio), client, before, rows, first_receipt, omitted)
+                submit_question(state, transcribe_audio(client, audio), *answer_inputs)
             except SpeechError as error:
                 state.pop("answer", None)
                 state.pop("audio", None)
@@ -142,13 +147,15 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
         st.info("Voice is unavailable on this server. Type your question for an on-screen answer.")
     typed = st.text_input("Type a question or correction", key=f"deal_typed_{generation}")
     if st.button("Ask", disabled=not typed.strip(), key=f"deal_ask_{generation}"):
-        submit_question(state, typed.strip(), client, before, rows, first_receipt, omitted)
+        submit_question(state, typed.strip(), *answer_inputs)
     if state.get("transcript"):
         st.markdown("**Transcript**")
         st.text(state["transcript"])
     if state.get("intent") == CORRECT:
         current = 1 if choice == TRIAL else delivery_count
         st.write(f"Current number of deliveries: **{current}** · Proposed: **1 trial delivery**")
+        trial_upfront = supplier_spend([(index, event) for index, event in before if index in (1, None)])
+        st.caption(f"Estimated upfront supplier spend: {pounds(supplier_spend(before))} → {pounds(trial_upfront)}.")
         st.caption("This is Maya’s proposed alternative, not a change to Steamline’s enquiry.")
         apply_col, edit_col = st.columns(2)
         apply_col.button("Apply change", disabled=current == 1, on_click=apply_trial,
@@ -158,7 +165,7 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
     if state.get("editing"):
         edited = st.text_input("Edit the transcript", value=state["transcript"], key=f"deal_edit_text_{generation}")
         if st.button("Use edited transcript", disabled=not edited.strip()):
-            submit_question(state, edited.strip(), client, before, rows, first_receipt, omitted)
+            submit_question(state, edited.strip(), *answer_inputs)
             st.rerun()
     if state.get("error"):
         st.warning(state["error"])

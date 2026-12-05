@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from larkhall.branding import wordmark
 from larkhall.reviews import fiona_review, load_review, save_review, serialisable_forecast
 
 
@@ -121,6 +122,7 @@ def show_repeat_delivery_risk(days, forecast):
 
 def main():
     st.set_page_config(page_title="Negotiate payment terms", page_icon="☕", layout="wide")
+    wordmark()
     st.title("Negotiate payment terms")
     st.write("Find a first delivery Maya can fund, then turn it into a proposal for Priya.")
 

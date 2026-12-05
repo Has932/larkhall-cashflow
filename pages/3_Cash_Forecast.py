@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from larkhall.branding import wordmark
 from larkhall.calcs import (
     CashEvent, ClosingBalance, daily_balances, day_label, forecast_summary, latest_closing_balance, money,
     pounds, pricing_payment_events, repeat_funding_review, seed_baseline,
@@ -195,6 +196,7 @@ def show_repeat_comparison(terms, first, repeat, minimum, alert):
 
 def main():
     st.set_page_config(page_title="Forecast the cash gap", page_icon="☕", layout="wide")
+    wordmark()
     st.title("Forecast the cash gap")
     st.write("Compare how low the bank balance could go and how long it could stay below your buffer.")
     st.session_state.pop("steamline_cash_forecast", None)

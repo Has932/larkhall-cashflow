@@ -11,6 +11,27 @@ DEMO = "Illustrative £12,000 repeat-delivery example"
 
 
 class DecisionTest(TestCase):
+    def test_quick_terms_and_deposit_preserve_invoice_value(self):
+        with TemporaryDirectory() as directory, patch.dict("os.environ", LARKHALL_REVIEW_DIR=directory):
+            app = AppTest.from_file(str(PAGE)).run()
+            app.radio(key="decision_input_mode").set_value(DEMO).run()
+            self.assertTrue(any("6 March 2027 · 60 days" in item.value for item in app.caption))
+            next(button for button in app.button if button.label == "90 days").click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(app.number_input(key="decision_terms").value, 90)
+            self.assertEqual([metric.value for metric in app.metric], ["£8,000.00", "£8,000.00", "£1,000.00"])
+            self.assertTrue(any("5 April 2027 · 90 days" in item.value for item in app.caption))
+            self.assertTrue(any("First payment moves 30 days later." in item.value for item in app.markdown))
+            chart_spec = app.get("vega_lite_chart")[0].proto.spec
+            self.assertIn("2027-04-05", chart_spec)
+            self.assertIn("Original offer", chart_spec)
+            review_ref = app.query_params["decision_review"]
+            app.number_input(key="decision_deposit").set_value(10).run()
+            self.assertEqual([metric.value for metric in app.metric], ["£8,000.00", "£7,200.00", "£2,600.00"])
+            self.assertTrue(any("£800.00 deposit per delivery · £8,000.00 total per invoice." in item.value
+                                for item in app.caption))
+            self.assertNotEqual(app.query_params["decision_review"], review_ref)
+
     def test_frequency_updates_cash_timeline_lowest_and_decision(self):
         with TemporaryDirectory() as directory, patch.dict("os.environ", LARKHALL_REVIEW_DIR=directory):
             app = AppTest.from_file(str(PAGE)).run()

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from larkhall.branding import wordmark
 from larkhall.calcs import cash_out_rows, price_delivery
 
 
@@ -151,6 +152,7 @@ def show_cash_out(result, bag_rate, carton_rate, courier, test, original, revise
 
 def main():
     st.set_page_config(page_title="Price the order", page_icon="☕", layout="wide")
+    wordmark()
     st.title("Price the order")
     st.write("Estimate the cost and lowest selling price for one Steamline delivery.")
     st.caption("All prices, costs and results are in GBP excluding VAT. The wholesale roasted coffee line is zero-rated.")

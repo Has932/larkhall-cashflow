@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from larkhall.branding import wordmark
 from larkhall.records import ENQUIRY, MONTHLY_KG, PILGRIM_INVOICES, delivery_frequency, read_enquiry
 
 
@@ -257,6 +258,7 @@ def show_invoice_comparison():
 
 def main():
     st.set_page_config(page_title="Understand the offer", page_icon="☕", layout="wide")
+    wordmark()
     st.title("Understand the offer")
     st.write("What is Steamline asking you to commit to, and what should you clarify before you reply?")
     st.session_state.pop("steamline_schedule_evidence", None)
