@@ -180,4 +180,4 @@ def show_deal_questions(*, choice, delivery_count, before, rows, first_receipt, 
                 st.caption("Illustrative test case, not a supplier invoice.")
         if review_required:
             st.caption("These are forecast figures, not a recommendation. See Needs Fiona’s review below.")
-    st.button("Try again", on_click=retry_question, key=f"deal_retry_{generation}")
+    st.button("Try again", on_click=retry_question, key="deal_retry")

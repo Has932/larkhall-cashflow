@@ -19,7 +19,7 @@ from larkhall.calcs import (
     pre_receipt_payments, price_delivery, pricing_payment_events, repeat_funding_review, seed_baseline, supplier_spend,
 )
 from larkhall.deal_questions import FREQUENCY_KEY, REPEAT, TRIAL, show_deal_questions
-from larkhall.decision_charts import cash_chart, upfront_chart
+from larkhall.decision_charts import cash_chart, category_spend, payment_timeline, upfront_chart
 from larkhall.records import ENQUIRY, MONTHLY_KG, PILGRIM_INVOICES, delivery_frequency, read_enquiry
 from larkhall.reviews import fiona_review, load_review, save_review, serialisable_forecast, supporting_downloads
 
@@ -29,6 +29,20 @@ DEMO = "Illustrative £12,000 repeat-delivery example"
 TERMS_KEY = "decision_terms"
 DEPOSIT_KEY = "decision_deposit"
 COMPARISON_KEY = "decision_previous"
+SPEND_CHANGE_KEY = "decision_spend_change"
+
+
+def track_deal_change(state, terms, receipt, frequency, amounts):
+    previous = state.get(COMPARISON_KEY)
+    state[COMPARISON_KEY] = terms, receipt, frequency, amounts
+    if not previous:
+        return None, None
+    old_terms, old_receipt, old_frequency, old_amounts = previous
+    motion_from = old_receipt if terms != old_terms and receipt != old_receipt else None
+    prior_bars = old_amounts if frequency != old_frequency and amounts != old_amounts else None
+    if prior_bars:
+        state[SPEND_CHANGE_KEY] = sum(prior_bars.values()), sum(amounts.values())
+    return motion_from, prior_bars
 
 
 def order_events(invoices, terms, invoice_value, deposit_pct, dated, start, source):
@@ -214,6 +228,7 @@ def main():
         st.session_state[TERMS_KEY] = defaults.get("days", timing["days"] if timing and not demo else original_days)
         st.session_state[DEPOSIT_KEY] = defaults.get("deposit_pct", 0)
         st.session_state.pop(COMPARISON_KEY, None)
+        st.session_state.pop(SPEND_CHANGE_KEY, None)
     st.header("Explore the deal")
     st.caption(f"Original-offer baseline: {original_days} days from invoice · repeat deliveries · "
                "0% deposit modelled (none stated). Delivery and invoice dates are estimates.")
@@ -276,18 +291,7 @@ def main():
     before = pre_receipt_payments(selected_payments, first_receipt)
     upfront = supplier_spend(before)
     active_alert = alert if choice == REPEAT else None
-    previous = st.session_state.get(COMPARISON_KEY)
-    st.session_state[COMPARISON_KEY] = terms, first_receipt, choice, upfront
-    highlight = None
-    updates = []
-    if previous and previous[:3] != (terms, first_receipt, choice):
-        previous_terms, previous_receipt, previous_choice, previous_upfront = previous
-        movement = (first_receipt - previous_receipt).days
-        if terms != previous_terms and movement:
-            highlight = first_receipt
-            updates.append(f"First payment moves {abs(movement)} days {'later' if movement > 0 else 'earlier'}.")
-        if choice != previous_choice:
-            updates.append(f"Upfront spend: {pounds(previous_upfront)} → {pounds(upfront)}.")
+    motion_from, prior_bars = track_deal_change(st.session_state, terms, first_receipt, choice, category_spend(before))
     spend, paid, risk = st.columns(3)
     spend.metric("Upfront supplier spend", pounds(upfront))
     spend.caption("Known and estimated deal payments only; excludes ordinary payroll and bills.")
@@ -299,8 +303,16 @@ def main():
                    "share a day, verify the deposit clears before spending; the chart uses daily closes.")
     risk.metric(f"Lowest projected cash · {choice}", pounds((repeated if choice == REPEAT else single)["lowest"]))
     risk.caption(f"Cash buffer: {pounds(buffer)}")
-    for update in updates:
-        st.markdown(f'<div role="status" class="larkhall-update">{update}</div>', unsafe_allow_html=True)
+    spending_change = st.session_state.get(SPEND_CHANGE_KEY)
+    if spending_change:
+        then, now = spending_change
+        effect = " larkhall-flash" if prior_bars else ""
+        st.html(f'<div role="status" class="larkhall-update{effect}">Last delivery change · '
+                f'Upfront spend: <strong>{pounds(then)} → {pounds(now)}</strong></div>')
+    movement = (first_receipt - original_events[1].date).days
+    if movement:
+        st.markdown(f"**Steamline pays {abs(movement)} days {'later' if movement > 0 else 'earlier'}.**")
+    payment_timeline(original_events[1], events[1], start, end, motion_from)
     if active_omitted:
         st.warning("Upfront total is incomplete. Unknown or out-of-range supplier payments are not plotted.")
         with st.expander("Missing costs and dates"):
@@ -315,8 +327,9 @@ def main():
                 if any(word in event.description.lower() for word in ("payroll", "wages", "salary"))]
     markers += [("First invoice balance", events[1])]
     markers += [("Deposit", event) for event in active_orders[::2] if event.amount]
-    cash_chart(original_path, active_days, scale_paths, buffer, markers, highlight)
-    upfront_chart(before)
+    cash_chart(original_path, active_days, scale_paths, buffer, markers)
+    repeat_before = pre_receipt_payments(dated, first_receipt)
+    upfront_chart(before, prior_bars, max(category_spend(repeat_before).values()))
     voice_context = sha256(repr((choice, opening, buffer, before, active_rows, invoices, baseline, events[:2])).encode()).hexdigest()
     show_deal_questions(choice=choice, delivery_count=len(invoices), before=before, rows=active_rows,
                         first_receipt=first_receipt, omitted=active_omitted, deposit_pct=deposit_pct,

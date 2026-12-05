@@ -1,10 +1,10 @@
 from io import BytesIO
 from pathlib import Path
+from re import findall
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 from unittest.mock import patch
 
-import pyarrow as pa
 from streamlit.testing.v1 import AppTest
 
 from larkhall.deal_questions import transcribe_audio
@@ -34,8 +34,8 @@ def fake_upload(transcript):
 
 
 def chart_spend(app):
-    chart = app.get("vega_lite_chart")[1].proto
-    return sum(pa.ipc.open_stream(chart.data.data).read_all()["Spend"].to_pylist())
+    bars = next(item.proto.body for item in app.get("html") if "data-spend=" in item.proto.body)
+    return sum(float(value) for value in findall(r'data-spend="([^"]+)"', bars))
 
 
 class DealVoiceTest(TestCase):
