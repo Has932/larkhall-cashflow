@@ -1,0 +1,411 @@
+import sys
+from datetime import date, timedelta
+from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from larkhall.branding import wordmark
+from larkhall.calcs import (
+    CashEvent, ClosingBalance, daily_balances, day_label, forecast_summary, latest_closing_balance, money,
+    pounds, pricing_payment_events, repeat_funding_review, seed_baseline,
+)
+
+
+RECORDS = ROOT / "clients" / "larkhall"
+BASELINE = "Business as usual"
+MINIMUM = "Minimum cash buffer"
+TERMS_DAYS = 60
+DATE = "Date"
+DESCRIPTION = "Description"
+AMOUNT = "Cash amount (£)"
+SOURCE = "Source"
+STATUS = "Status"
+ORDER = "Delivery"
+COST_DATE = "Cost paid on"
+COST = "Cost paid (£)"
+INVOICE_DATE = "Invoice date"
+INVOICE = "Invoice value (£)"
+PAYMENT = "Payment date override"
+
+
+
+
+def to_editor(rows, columns, dates):
+    frame = pd.DataFrame(rows, columns=columns)
+    for column in dates:
+        frame[column] = pd.to_datetime(frame[column])
+    return frame
+
+
+def editable_date(label, start, help_text=None):
+    return st.column_config.DateColumn(label, format="DD MMM YYYY", min_value=start, help=help_text)
+
+
+def baseline_events(frame, start):
+    events = []
+    for number, row in enumerate(frame.dropna(how="all").to_dict("records"), 1):
+        description = row[DESCRIPTION]
+        if pd.isna(row[DATE]) or pd.isna(row[AMOUNT]) or pd.isna(description) or not description.strip():
+            raise ValueError(f"Business-as-usual row {number} needs a date, description and amount.")
+        day = pd.Timestamp(row[DATE]).date()
+        if day < start:
+            raise ValueError(f"Business-as-usual row {number} is dated before the forecast starts.")
+        source = row[SOURCE] if pd.notna(row[SOURCE]) and row[SOURCE] else "Manual input"
+        status = row[STATUS] if pd.notna(row[STATUS]) and row[STATUS] else "Estimate"
+        events.append(CashEvent(day, description, money(row[AMOUNT]), f"{status} · {source}"))
+    return events
+
+
+def steamline_events(frame, start, terms_days):
+    events = []
+    for number, row in enumerate(frame.dropna(how="all").to_dict("records"), 1):
+        required = (COST_DATE, COST, INVOICE_DATE, INVOICE)
+        if any(pd.isna(row[column]) for column in required):
+            raise ValueError(f"Steamline row {number} needs a cost, cost date, invoice value and invoice date.")
+        name = row[ORDER] if pd.notna(row[ORDER]) and row[ORDER] else f"Delivery {number}"
+        cost_date = pd.Timestamp(row[COST_DATE]).date()
+        invoice_date = pd.Timestamp(row[INVOICE_DATE]).date()
+        if min(cost_date, invoice_date) < start or row[COST] < 0 or row[INVOICE] < 0:
+            raise ValueError(f"{name}: dates must be on or after forecast start and amounts must be nonnegative.")
+        overridden = pd.notna(row[PAYMENT])
+        due = pd.Timestamp(row[PAYMENT]).date() if overridden else invoice_date + timedelta(days=terms_days)
+        if due < invoice_date:
+            raise ValueError(f"{name}: expected payment cannot precede the invoice date.")
+        source = "Manually entered payment date" if overridden else f"Invoice {day_label(invoice_date)} + {terms_days} calendar days"
+        events.extend((
+            CashEvent(cost_date, f"{name}: Steamline cost paid", -money(row[COST]), "Delivery assumption / manual input"),
+            CashEvent(due, f"{name}: Steamline invoice paid", money(row[INVOICE]), source),
+        ))
+    return events
+
+
+def shift_receipts(events, difference):
+    return [
+        event._replace(date=event.date + timedelta(days=difference),
+                       source=f"{event.source} · shifted by {difference:+d} days")
+        if index % 2 and difference else event
+        for index, event in enumerate(events)
+    ]
+
+
+
+
+def costs_overlap(events, payments=None):
+    deliveries = list(zip(events[::2], events[1::2]))
+    costs = [(index, cost) for index, (cost, _) in enumerate(deliveries, 1) if cost.amount < 0]
+    costs.extend((index, cost) for index, cost in (payments or ()) if index is not None and cost.amount < 0)
+    return any(
+        cost.date <= other_cost.date <= receipt.date
+        for index, cost in costs if (receipt := deliveries[index - 1][1]).amount > 0
+        for other_index, other_cost in costs if index != other_index
+    )
+
+
+def show_receipt_comparison(original_events, revised_events):
+    receipts = list(zip(original_events[1::2], revised_events[1::2]))
+    if not receipts:
+        return
+    st.subheader("Compare Steamline receipt dates")
+    selected = st.selectbox(
+        "Inspect a Steamline receipt", range(len(receipts)),
+        format_func=lambda index: f"{index + 1}. {receipts[index][0].description} · {pounds(receipts[index][0].amount)}",
+    )
+    original, revised = receipts[selected]
+    cash_table([
+        original._replace(description="Original receipt"),
+        revised._replace(description="Revised receipt"),
+    ])
+
+
+def cash_table(events):
+    st.dataframe(
+        [{DATE: day_label(event.date), DESCRIPTION: event.description, AMOUNT: pounds(event.amount),
+          SOURCE: event.source} for event in events],
+        hide_index=True,
+    )
+
+
+def show_shortfall(scenario, days, minimum):
+    lowest = min(days, key=lambda day: day.closing)
+    if lowest.closing >= minimum:
+        return
+    first_breach = next(day for day in days if day.closing < minimum)
+    st.warning(f"{scenario}: {pounds(minimum - lowest.closing)} below the minimum on {day_label(lowest.date)}.")
+    with st.expander(f"What caused the shortfall? · {scenario}"):
+        affected_days = [first_breach] if first_breach == lowest else [first_breach, lowest]
+        for day in affected_days:
+            reason = "First below minimum" if day == first_breach else "Lowest balance"
+            st.markdown(f"**{reason} — {day_label(day.date)}:** "
+                        f"{pounds(day.opening)} opening → {pounds(day.closing)} closing.")
+            if day.events:
+                cash_table(day.events)
+            else:
+                st.caption("No cash moved that day; the balance was already below the minimum.")
+        prior = [event for day in days if day.date < lowest.date for event in day.events]
+        if prior:
+            st.markdown("**Earlier movements that built up to the lowest balance**")
+            cash_table(prior)
+
+
+def show_schedule_evidence(evidence):
+    if not evidence:
+        return
+    with st.expander("Offer evidence"):
+        for item in (evidence["original"], evidence["follow_up"]):
+            if item:
+                st.write(f"{item['frequency']} — “{item['quote']}” · {item['source']} · {item['status']}")
+        for term in evidence["terms"]:
+            st.write(f"{term['days']} days — “{term['quote']}” · Clock: “{term['clock']}” · "
+                     f"{term['source']} · {term['status']}")
+        if evidence["record_dates"]:
+            st.write("Enquiry dates: " + " · ".join(evidence["date_quotes"]))
+        if evidence["question"]:
+            st.write(f"Open question: {evidence['question']}")
+
+
+
+
+def show_repeat_comparison(terms, first, repeat, minimum, alert):
+    with st.expander(f"One delivery vs. planned deliveries · {terms} days"):
+        for name, series in (("First delivery only", first), ("Planned deliveries", repeat)):
+            summary = forecast_summary(series, minimum)
+            st.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
+                     f"{summary['days_below']} days below the buffer.")
+        if not alert:
+            st.caption("No additional daily cash-buffer breach caused by repeat costs before the first receipt "
+                       "was found in the modelled payments.")
+            return
+        st.error(f"Needs Fiona’s review · {day_label(alert['date'])}: projected balance "
+                 f"{pounds(alert['balance'])}, {pounds(alert['shortfall'])} below the buffer.")
+        st.write(f"First delivery only on that date: {pounds(alert['first_balance'])}; "
+                 f"repeat deliveries worsen the shortfall by {pounds(alert['worsening'])}. "
+                 f"The first receipt is expected on {day_label(alert['first_receipt'])}.")
+        st.markdown("**Repeat payments responsible for the deterioration**")
+        cash_table(alert["extra_costs"])
+        st.markdown("**All payments contributing to the projected balance by this date**")
+        cash_table(alert["payments"])
+
+
+def main():
+    st.set_page_config(page_title="Forecast the cash gap", page_icon="☕", layout="wide")
+    wordmark()
+    st.title("Forecast the cash gap")
+    st.write("Compare how low the bank balance could go and how long it could stay below your buffer.")
+    st.session_state.pop("steamline_cash_forecast", None)
+    demo = st.radio("Forecast inputs", ["Larkhall records", "Illustrative repeat-delivery test case"],
+                    horizontal=True) == "Illustrative repeat-delivery test case"
+    if demo:
+        close = ClosingBalance(date(2027, 1, 4), Decimal(12000), Path("Illustrative test case"), 0, "")
+        st.info("Illustrative test: £12,000 opening, £3,000 cash buffer, £4,000 first batch on 5 January, "
+                "£3,000 payroll on 25 January, and an optional £4,000 second batch on 5 February. "
+                "Receipt amounts are illustrative and no Steamline cash arrives before the second batch.")
+    else:
+        try:
+            close = latest_closing_balance(RECORDS / "bank")
+        except ValueError as error:
+            st.error(f"{error} Add the latest Larkhall bank CSV in `clients/larkhall/bank/`.")
+            return
+
+    start = close.date + timedelta(days=1)
+    start_col, min_col, end_col = st.columns(3)
+    start_col.metric("Bank closing balance", pounds(close.amount))
+    start_col.caption(f"Illustrative opening on {day_label(start)}." if demo else
+                      f"{day_label(close.date)} · {close.file.name}, CSV row {close.row} (header is row 1): "
+                      f"{close.description}. Forecast starts {day_label(start)}.")
+    minimum = money(min_col.number_input("Minimum cash to keep (£)", min_value=0.0, step=100.0,
+                                        value=3000.0 if demo else 4000.0, key=f"forecast_buffer_{demo}"))
+    horizon = end_col.date_input("Forecast through (at least)", value=max(start, date(2027, 3, 31)), min_value=start)
+    term_controls = st.container()
+    results = st.container()
+
+    regular = st.expander("Edit everyday cash movements")
+    regular.caption("Use actual cash including VAT. Receipts are positive, payments negative. "
+                    "The baseline is partial; add later receipts, bills and VAT settlements as they become known.")
+    historical_seeds = [(date(2027, 1, 25), "Payroll", -3000.0, "Illustrative test case", "Assumption")] if demo else (
+        sorted((row for row in seed_baseline() if row[0] >= start), key=lambda row: row[0])
+    )
+    base = regular.data_editor(
+        to_editor(historical_seeds, [DATE, DESCRIPTION, AMOUNT, SOURCE, STATUS], [DATE]),
+        num_rows="dynamic", hide_index=True, key="demo_baseline_inputs" if demo else "baseline_inputs",
+        column_config={DATE: editable_date(DATE, start),
+                       AMOUNT: st.column_config.NumberColumn(AMOUNT, format="%.2f")},
+    )
+    schedule = None if demo else st.session_state.get("steamline_schedule_evidence")
+    show_schedule_evidence(schedule)
+    original_days = st.session_state.get("steamline_confirmed_payment_days", TERMS_DAYS)
+    scenario = st.session_state.get("steamline_payment_scenario")
+    selected_days = scenario["days"] if scenario else 90
+    revised_days = term_controls.number_input("Revised payment term (days from invoice)", min_value=0,
+                                   value=selected_days, step=1, key=f"forecast_payment_days_{selected_days}")
+    term_controls.caption(f"Original: {original_days} days from invoice. The revised term moves Steamline’s receipts only.")
+    delivery_details = st.expander("Edit Steamline deliveries")
+    delivery_details.caption("An override sets the original receipt date; the revised date shifts it by the change in terms.")
+    if scenario and revised_days == selected_days:
+        label = " · Illustrative demo" if scenario["sample"] else ""
+        term_controls.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
+    else:
+        term_controls.caption("Manual scenario · Not agreed")
+    plan = None if demo else st.session_state.get("steamline_cash_out")
+    current_schedule = {key: schedule[key] for key in ("original", "demo_dates", "record_dates")} if schedule else None
+    if plan and plan["schedule"] != current_schedule:
+        st.warning("The Offer delivery plan has changed. Reopen Pricing to update its cash payments.")
+        plan = None
+    use_pricing = plan and delivery_details.checkbox("Use dated cash payments from Pricing", value=True)
+    dates = (schedule["record_dates"] or schedule["demo_dates"]) if schedule else None
+    cadence = schedule["original"] if schedule else None
+    if dates is None:
+        first_invoice = max(start, date(2027, 1, 11))
+        dates = (first_invoice,) if cadence and cadence["frequency"] == "One-off" else (
+            first_invoice, first_invoice + timedelta(days=(cadence["interval"] if cadence else None) or 7),
+        )
+    if demo:
+        dates = (start, date(2027, 2, 5)) if term_controls.checkbox("Include second batch in test case", value=True) else (start,)
+    dated, omitted = pricing_payment_events(plan["rows"], start) if use_pricing else ([], [])
+    supplier_events = [event for _, event in dated]
+    if use_pricing:
+        dates = plan["dates"]
+        delivery_details.caption("Using Pricing's delivery plan and dated supplier payments. The receipt rows below use Pricing’s "
+                   "zero-rated selling price and assume invoicing on delivery; edit invoice dates and values here if needed.")
+        if omitted:
+            with delivery_details.expander("Incomplete cash forecast · Pricing payments not plotted"):
+                for item in omitted:
+                    st.warning(item)
+    else:
+        delivery_details.caption("Starting order amounts are illustrative. Invoices are assumed raised on delivery; edit receipts "
+                   "and costs here. Enter costs and invoice values as positive amounts.")
+    delivery_details.caption("Delivery dates and count are assumptions unless confirmed in Offer.")
+    orders = delivery_details.data_editor(
+        to_editor(
+            [(f"Delivery {index}", day, 0.0 if use_pricing else 4000.0 if demo else 6000.0,
+              day, float(plan["revenue"]) if use_pricing else 8000.0, None)
+             for index, day in enumerate(dates, 1)],
+            [ORDER, COST_DATE, COST, INVOICE_DATE, INVOICE, PAYMENT],
+            [COST_DATE, INVOICE_DATE, PAYMENT],
+        ),
+        num_rows="fixed" if use_pricing else "dynamic", hide_index=True,
+        key="steamline_pricing_inputs" if use_pricing else "demo_steamline_inputs" if demo else "steamline_inputs",
+        column_order=[ORDER, INVOICE_DATE, INVOICE, PAYMENT] if use_pricing else None,
+        disabled=[ORDER, COST_DATE, COST] if use_pricing else False,
+        column_config={
+            COST_DATE: editable_date(COST_DATE, start), INVOICE_DATE: editable_date(INVOICE_DATE, start),
+            PAYMENT: editable_date("Original payment date override", start,
+                                   "Blank uses invoice date plus the original payment term."),
+            COST: st.column_config.NumberColumn(COST, min_value=0.0, format="%.2f"),
+            INVOICE: st.column_config.NumberColumn(INVOICE, min_value=0.0, format="%.2f"),
+        },
+    )
+
+    try:
+        baseline = baseline_events(base, start)
+        original_events = steamline_events(orders, start, original_days)
+        revised_events = shift_receipts(original_events, revised_days - original_days)
+        invoice_dates = orders.dropna(how="all")[INVOICE_DATE]
+        if any(receipt.date < pd.Timestamp(invoice_date).date()
+               for receipt, invoice_date in zip(revised_events[1::2], invoice_dates)):
+            raise ValueError("A revised receipt falls before its invoice date. Check the original date override.")
+    except ValueError as error:
+        results.error(str(error))
+        return
+
+    end = max([horizon, *(event.date for event in baseline + original_events + revised_events + supplier_events)])
+    base_days = daily_balances(close.amount, start, end, baseline)
+    first_original, original_forecast, original_alert = repeat_funding_review(
+        close.amount, start, end, minimum, baseline, original_events, dated,
+    )
+    first_revised, revised_forecast, revised_alert = repeat_funding_review(
+        close.amount, start, end, minimum, baseline, revised_events, dated,
+    )
+    original_label = f"Original offer · {original_days} days"
+    revised_label = f"Revised offer · {revised_days} days"
+    comparisons = (
+        (BASELINE, base_days, forecast_summary(base_days, minimum)),
+        (original_label, original_forecast, forecast_summary(original_forecast, minimum)),
+        (revised_label, revised_forecast, forecast_summary(revised_forecast, minimum)),
+    )
+    st.session_state["steamline_cash_forecast"] = {
+        "delivery_count": len(original_events) // 2,
+        "buffer": minimum,
+        "terms": {
+            original_days: {**comparisons[1][2], "overlap": costs_overlap(original_events, dated)},
+            revised_days: {**comparisons[2][2], "overlap": costs_overlap(revised_events, dated)},
+        },
+        "review": {days: alert for days, alert in ((original_days, original_alert), (revised_days, revised_alert)) if alert},
+        "assumptions": [
+            "Illustrative opening, supplier amounts, invoice dates and receipts." if demo else
+            "Baseline is partial; verify payroll, supplier payments, and any missing receipts or bills.",
+            "Invoice dates and customer receipts are projected. A daily forecast does not establish intraday funding.",
+            *omitted,
+        ],
+        "opening_source": ("Illustrative test case" if demo else f"{close.file.name}, CSV row {close.row}"),
+        "scenario_id": sha256(repr((close, minimum, end, baseline, original_events, revised_events,
+                                   dated, omitted, schedule)).encode()).hexdigest(),
+        "decision_basis": None if demo else {
+            "opening": close.amount, "start": start, "end": end, "baseline": baseline,
+        },
+    }
+
+    with results:
+        st.header("Daily closing balance")
+        st.caption("Projections use the entries below. The starting baseline is partial, and Steamline order values are estimates.")
+        if omitted:
+            st.warning("Incomplete forecast: some supplier costs from Pricing have no usable amount or date and are not plotted.")
+        st.caption("Days below buffer count daily closes strictly below the buffer over the same dates for all scenarios.")
+        cards = st.columns(3)
+        for card, (label, days, summary) in zip(cards, comparisons):
+            card.metric(f"{label} · lowest", pounds(summary["lowest"]))
+            card.caption(f"{day_label(summary['date'])} · Ends at {pounds(days[-1].closing)} on {day_label(end)}.")
+            card.markdown(f"**Days below buffer: {summary['days_below']}**")
+        chart = pd.DataFrame({
+            DATE: [day.date for day in base_days],
+            **{label: [float(day.closing) for day in days] for label, days, _ in comparisons},
+            MINIMUM: float(minimum),
+        })
+        chart[DATE] = pd.to_datetime(chart[DATE])
+        st.line_chart(chart, x=DATE, y=[BASELINE, original_label, revised_label, MINIMUM],
+                      y_label="Closing balance (£)", height=305,
+                      color=["#146d65", "#315b9b", "#bc481a", "#747b88"])
+        if original_events:
+            st.caption("The original and revised lines can overlap until the first receipt changes.")
+            with st.expander("Compare receipt dates"):
+                show_receipt_comparison(original_events, revised_events)
+        if len(original_events) > 2:
+            st.subheader("Can Maya fund another batch before the first receipt?")
+            show_repeat_comparison(original_days, first_original, original_forecast, minimum, original_alert)
+            if revised_days != original_days:
+                show_repeat_comparison(revised_days, first_revised, revised_forecast, minimum, revised_alert)
+            if original_alert or revised_alert:
+                st.caption(f"Opening evidence: {st.session_state['steamline_cash_forecast']['opening_source']}. "
+                           "Payment sources are listed above. Invoices and receipt dates are projected.")
+                st.caption("In the full app, open Negotiate payment terms to review this scenario with Fiona.")
+        for label, days, _ in comparisons:
+            show_shortfall(label, days, minimum)
+
+    if original_events:
+        with st.expander("View dated cash movements"):
+            st.caption("Supplier and other delivery costs are unchanged in the revised schedule.")
+            cash_table(sorted((original_events[1::2] if use_pricing else original_events) + supplier_events,
+                              key=lambda event: event.date))
+    if demo:
+        return
+    with st.expander("Download the bank and baseline evidence"):
+        for file in (
+            close.file,
+            RECORDS / "bills" / "stockwell_arches_SA-RENT-202611.pdf",
+            RECORDS / "bills" / "bluebell_coffee_imports_BCI-5549.pdf",
+            *(RECORDS / "sales-invoices" / f"{number}.pdf" for number in ("LCR-1261", "LCR-1265", "LCR-1275")),
+        ):
+            if file.is_file():
+                st.download_button(f"Download {file.name}", file.read_bytes(),
+                                   mime="text/csv" if file.suffix == ".csv" else "application/pdf")
+
+
+if __name__ == "__main__":
+    main()
