@@ -12,3 +12,20 @@ The split between 3 and 4 matters. Workflow 3 looks at the whole business over t
 How to code it independently: Give each person one Streamlit page with its own inputs, calculation and result. Use four files in pages/: 1_Offer.py, 2_Pricing.py, 3_Cash_Forecast.py and 4_Counteroffer.py. Agree on units at the start: kilograms per delivery, pounds per delivery and calendar days for payment terms. Each page should run with its own inputs even if the other three pages are empty.
 
 For the two-minute demo, lead with workflow 3 and finish with workflow 4. Show the week Maya’s cash is tightest, then show the counteroffer she can make. Use workflows 1 and 2 to answer the judge’s natural question: “Where did those terms and costs come from?”
+
+
+## Running the app
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py              # all pages
+streamlit run pages/1_Offer.py    # Workflow 1 on its own
+```
+
+### Workflow 1: Understand the offer (`pages/1_Offer.py`)
+
+- Finds the forwarded Steamline email in `this-week/` and separates Maya's forwarding note from Priya's original wording.
+- Offer summary: quantity, delivery frequency, price and payment terms, each with a **View source** popover. Missing terms show **Needs confirmation**; estimates are labelled.
+- Compares the order with wholesale invoices in `data/larkhall/` (PDFs plus `wholesale_invoices.csv` and `cafes.csv`, regenerated with `python scripts/extract_offer_data.py <path-to-data-pack>`, which needs `pypdf` and `openpyxl`).
+- Drafts an editable, copyable reply to Priya from the unresolved questions only.
+- Tests: `pip install pytest && python -m pytest tests`.

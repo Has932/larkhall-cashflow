@@ -1,0 +1,143 @@
+invoice_no,invoice_date,customer,currency,coffee_kg,coffee_net_gbp,coffee_lines,source_file
+LCR-1134,2026-06-01,Pilgrim Coffee House,GBP,69,1382.00,Night Bus Dark Roast 49 kg @ £18.00/kg; Ethiopia Guji Single Origin 20 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1134.pdf
+LCR-1135,2026-06-02,Corner Cup,GBP,35,760.00,Slow Lane Swiss Water Decaf 25 kg @ £21.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1135.pdf
+LCR-1136,2026-06-03,Little Fern,GBP,31,627.00,Arch Rival Espresso Blend 22 kg @ £19.50/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1136.pdf
+LCR-1137,2026-06-05,Bramble & Bean Coffee,GBP,41,894.50,Stockwell Sunrise Filter Blend 29 kg @ £20.50/kg; Ethiopia Guji Single Origin 12 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1137.pdf
+LCR-1138,2026-06-06,Tulse Hill Roost,GBP,34,667.00,Night Bus Dark Roast 24 kg @ £18.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1138.pdf
+LCR-1139,2026-06-07,Camberwell Corner Cafe,GBP,29,617.00,Slow Lane Swiss Water Decaf 21 kg @ £21.00/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1139.pdf
+LCR-1140,2026-06-09,Larkspur Bakery & Coffee,GBP,38,801.50,Arch Rival Espresso Blend 27 kg @ £19.50/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1140.pdf
+LCR-1141,2026-06-10,Brockwell Bench Coffee,GBP,28,598.00,Stockwell Sunrise Filter Blend 20 kg @ £20.50/kg; Colombia Huila Single Origin 8 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1141.pdf
+LCR-1142,2026-06-11,Nunhead Steam Cafe,GBP,27,518.00,Night Bus Dark Roast 19 kg @ £18.00/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1142.pdf
+LCR-1143,2026-06-13,Clapham Common Pantry,GBP,32,708.00,Slow Lane Swiss Water Decaf 23 kg @ £21.00/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1143.pdf
+LCR-1144,2026-06-14,Stockwell Stove Coffee,GBP,25,515.50,Arch Rival Espresso Blend 18 kg @ £19.50/kg; Colombia Huila Single Origin 7 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1144.pdf
+LCR-1145,2026-06-15,Peckham Rye Press,GBP,24,502.50,Stockwell Sunrise Filter Blend 17 kg @ £20.50/kg; Brazil Cerrado Single Origin 7 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1145.pdf
+LCR-1146,2026-06-17,Herne Hill Kitchen,GBP,28,560.00,Night Bus Dark Roast 20 kg @ £18.00/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1146.pdf
+LCR-1147,2026-06-18,Tooting Bec Espresso,GBP,22,477.00,Slow Lane Swiss Water Decaf 16 kg @ £21.00/kg; Colombia Huila Single Origin 6 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1147.pdf
+LCR-1148,2026-06-19,Pilgrim Coffee House,GBP,69,1395.50,Arch Rival Espresso Blend 49 kg @ £19.50/kg; Brazil Cerrado Single Origin 20 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1148.pdf
+LCR-1149,2026-06-21,Corner Cup,GBP,35,762.50,Stockwell Sunrise Filter Blend 25 kg @ £20.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1149.pdf
+LCR-1150,2026-06-22,Little Fern,GBP,31,607.50,Night Bus Dark Roast 22 kg @ £18.00/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1150.pdf
+LCR-1151,2026-06-23,Bramble & Bean Coffee,GBP,41,873.00,Slow Lane Swiss Water Decaf 29 kg @ £21.00/kg; Brazil Cerrado Single Origin 12 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1151.pdf
+LCR-1152,2026-06-25,Tulse Hill Roost,GBP,34,718.00,Arch Rival Espresso Blend 24 kg @ £19.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1152.pdf
+LCR-1153,2026-06-26,Camberwell Corner Cafe,GBP,29,618.50,Stockwell Sunrise Filter Blend 21 kg @ £20.50/kg; Colombia Huila Single Origin 8 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1153.pdf
+LCR-1155,2026-06-26,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1155.pdf
+LCR-1154,2026-06-28,Larkspur Bakery & Coffee,GBP,38,728.00,Night Bus Dark Roast 27 kg @ £18.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1154.pdf
+LCR-1156,2026-07-01,Pilgrim Coffee House,GBP,71,1541.00,Slow Lane Swiss Water Decaf 51 kg @ £21.00/kg; Colombia Huila Single Origin 20 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1156.pdf
+LCR-1157,2026-07-02,Corner Cup,GBP,36,727.00,Arch Rival Espresso Blend 26 kg @ £19.50/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1157.pdf
+LCR-1158,2026-07-03,Little Fern,GBP,32,696.50,Stockwell Sunrise Filter Blend 23 kg @ £20.50/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1158.pdf
+LCR-1159,2026-07-05,Bramble & Bean Coffee,GBP,42,822.00,Night Bus Dark Roast 30 kg @ £18.00/kg; Colombia Huila Single Origin 12 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1159.pdf
+LCR-1160,2026-07-06,Tulse Hill Roost,GBP,35,745.00,Slow Lane Swiss Water Decaf 25 kg @ £21.00/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1160.pdf
+LCR-1161,2026-07-07,Camberwell Corner Cafe,GBP,31,654.00,Arch Rival Espresso Blend 22 kg @ £19.50/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1161.pdf
+LCR-1162,2026-07-09,Larkspur Bakery & Coffee,GBP,39,832.50,Stockwell Sunrise Filter Blend 28 kg @ £20.50/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1162.pdf
+LCR-1163,2026-07-10,Brockwell Bench Coffee,GBP,29,554.00,Night Bus Dark Roast 21 kg @ £18.00/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1163.pdf
+LCR-1164,2026-07-11,Nunhead Steam Cafe,GBP,28,620.00,Slow Lane Swiss Water Decaf 20 kg @ £21.00/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1164.pdf
+LCR-1165,2026-07-13,Clapham Common Pantry,GBP,34,703.00,Arch Rival Espresso Blend 24 kg @ £19.50/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1165.pdf
+LCR-1166,2026-07-14,Stockwell Stove Coffee,GBP,27,565.50,Stockwell Sunrise Filter Blend 19 kg @ £20.50/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1166.pdf
+LCR-1167,2026-07-15,Peckham Rye Press,GBP,24,481.00,Night Bus Dark Roast 17 kg @ £18.00/kg; Ethiopia Guji Single Origin 7 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1167.pdf
+LCR-1168,2026-07-17,Herne Hill Kitchen,GBP,28,608.00,Slow Lane Swiss Water Decaf 20 kg @ £21.00/kg; Colombia Huila Single Origin 8 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1168.pdf
+LCR-1169,2026-07-18,Tooting Bec Espresso,GBP,24,485.50,Arch Rival Espresso Blend 17 kg @ £19.50/kg; Brazil Cerrado Single Origin 7 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1169.pdf
+LCR-1170,2026-07-19,Pilgrim Coffee House,GBP,71,1545.50,Stockwell Sunrise Filter Blend 51 kg @ £20.50/kg; Ethiopia Guji Single Origin 20 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1170.pdf
+LCR-1171,2026-07-21,Corner Cup,GBP,36,703.00,Night Bus Dark Roast 26 kg @ £18.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1171.pdf
+LCR-1172,2026-07-22,Little Fern,GBP,32,681.00,Slow Lane Swiss Water Decaf 23 kg @ £21.00/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1172.pdf
+LCR-1173,2026-07-23,Bramble & Bean Coffee,GBP,42,885.00,Arch Rival Espresso Blend 30 kg @ £19.50/kg; Ethiopia Guji Single Origin 12 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1173.pdf
+LCR-1174,2026-07-25,Tulse Hill Roost,GBP,35,747.50,Stockwell Sunrise Filter Blend 25 kg @ £20.50/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1174.pdf
+LCR-1175,2026-07-26,Camberwell Corner Cafe,GBP,31,594.00,Night Bus Dark Roast 22 kg @ £18.00/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1175.pdf
+LCR-1177,2026-07-26,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1177.pdf
+LCR-1176,2026-07-28,Larkspur Bakery & Coffee,GBP,39,863.00,Slow Lane Swiss Water Decaf 28 kg @ £21.00/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1176.pdf
+LCR-1178,2026-08-01,Pilgrim Coffee House,GBP,74,1495.50,Arch Rival Espresso Blend 53 kg @ £19.50/kg; Brazil Cerrado Single Origin 21 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1178.pdf
+LCR-1179,2026-08-02,Corner Cup,GBP,38,828.50,Stockwell Sunrise Filter Blend 27 kg @ £20.50/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1179.pdf
+LCR-1180,2026-08-03,Little Fern,GBP,34,667.00,Night Bus Dark Roast 24 kg @ £18.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1180.pdf
+LCR-1181,2026-08-04,Bramble & Bean Coffee,GBP,43,915.00,Slow Lane Swiss Water Decaf 31 kg @ £21.00/kg; Brazil Cerrado Single Origin 12 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1181.pdf
+LCR-1182,2026-08-06,Tulse Hill Roost,GBP,36,757.00,Arch Rival Espresso Blend 26 kg @ £19.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1182.pdf
+LCR-1183,2026-08-07,Camberwell Corner Cafe,GBP,32,683.00,Stockwell Sunrise Filter Blend 23 kg @ £20.50/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1183.pdf
+LCR-1184,2026-08-08,Larkspur Bakery & Coffee,GBP,40,764.00,Night Bus Dark Roast 29 kg @ £18.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1184.pdf
+LCR-1185,2026-08-10,Brockwell Bench Coffee,GBP,31,687.00,Slow Lane Swiss Water Decaf 22 kg @ £21.00/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1185.pdf
+LCR-1186,2026-08-11,Nunhead Steam Cafe,GBP,28,578.00,Arch Rival Espresso Blend 20 kg @ £19.50/kg; Colombia Huila Single Origin 8 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1186.pdf
+LCR-1187,2026-08-12,Clapham Common Pantry,GBP,35,732.50,Stockwell Sunrise Filter Blend 25 kg @ £20.50/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1187.pdf
+LCR-1188,2026-08-13,Stockwell Stove Coffee,GBP,28,560.00,Night Bus Dark Roast 20 kg @ £18.00/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1188.pdf
+LCR-1189,2026-08-15,Peckham Rye Press,GBP,25,542.50,Slow Lane Swiss Water Decaf 18 kg @ £21.00/kg; Colombia Huila Single Origin 7 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1189.pdf
+LCR-1190,2026-08-16,Herne Hill Kitchen,GBP,29,585.50,Arch Rival Espresso Blend 21 kg @ £19.50/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1190.pdf
+LCR-1191,2026-08-17,Tooting Bec Espresso,GBP,24,523.50,Stockwell Sunrise Filter Blend 17 kg @ £20.50/kg; Ethiopia Guji Single Origin 7 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1191.pdf
+LCR-1192,2026-08-19,Pilgrim Coffee House,GBP,74,1447.50,Night Bus Dark Roast 53 kg @ £18.00/kg; Colombia Huila Single Origin 21 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1192.pdf
+LCR-1193,2026-08-20,Corner Cup,GBP,38,809.00,Slow Lane Swiss Water Decaf 27 kg @ £21.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1193.pdf
+LCR-1194,2026-08-21,Little Fern,GBP,34,718.00,Arch Rival Espresso Blend 24 kg @ £19.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1194.pdf
+LCR-1195,2026-08-22,Bramble & Bean Coffee,GBP,43,917.50,Stockwell Sunrise Filter Blend 31 kg @ £20.50/kg; Colombia Huila Single Origin 12 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1195.pdf
+LCR-1196,2026-08-24,Tulse Hill Roost,GBP,36,688.00,Night Bus Dark Roast 26 kg @ £18.00/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1196.pdf
+LCR-1197,2026-08-25,Camberwell Corner Cafe,GBP,32,708.00,Slow Lane Swiss Water Decaf 23 kg @ £21.00/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1197.pdf
+LCR-1198,2026-08-26,Larkspur Bakery & Coffee,GBP,40,824.00,Arch Rival Espresso Blend 29 kg @ £19.50/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1198.pdf
+LCR-1200,2026-08-26,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1200.pdf
+LCR-1199,2026-08-28,Brockwell Bench Coffee,GBP,31,649.00,Stockwell Sunrise Filter Blend 22 kg @ £20.50/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1199.pdf
+LCR-1201,2026-09-01,Tooting Bec Espresso,GBP,23,507.50,Stockwell Sunrise Filter Blend 15 kg @ £20.50/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1201.pdf
+LCR-1202,2026-09-02,Pilgrim Coffee House,GBP,69,1363.00,Night Bus Dark Roast 47 kg @ £18.00/kg; Colombia Huila Single Origin 22 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1202.pdf
+LCR-1203,2026-09-03,Corner Cup,GBP,35,746.00,Slow Lane Swiss Water Decaf 24 kg @ £21.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1203.pdf
+LCR-1204,2026-09-05,Little Fern,GBP,31,659.50,Arch Rival Espresso Blend 21 kg @ £19.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1204.pdf
+LCR-1205,2026-09-08,Corner Cup,GBP,54,1129.00,Arch Rival Espresso Blend 35 kg @ £19.50/kg; Colombia Huila Single Origin 19 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1205.pdf
+LCR-1206,2026-09-08,Tulse Hill Roost,GBP,34,656.00,Night Bus Dark Roast 23 kg @ £18.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1206.pdf
+LCR-1207,2026-09-10,Camberwell Corner Cafe,GBP,29,645.00,Slow Lane Swiss Water Decaf 20 kg @ £21.00/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1207.pdf
+LCR-1208,2026-09-13,Larkspur Bakery & Coffee,GBP,37,769.50,Arch Rival Espresso Blend 25 kg @ £19.50/kg; Colombia Huila Single Origin 12 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1208.pdf
+LCR-1209,2026-09-16,Brockwell Bench Coffee,GBP,28,587.50,Stockwell Sunrise Filter Blend 19 kg @ £20.50/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1209.pdf
+LCR-1210,2026-09-19,Nunhead Steam Cafe,GBP,26,524.00,Night Bus Dark Roast 18 kg @ £18.00/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1210.pdf
+LCR-1211,2026-09-19,Clapham Common Pantry,GBP,32,697.00,Slow Lane Swiss Water Decaf 22 kg @ £21.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1211.pdf
+LCR-1212,2026-09-19,Stockwell Stove Coffee,GBP,25,507.50,Arch Rival Espresso Blend 17 kg @ £19.50/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1212.pdf
+LCR-1213,2026-09-19,Peckham Rye Press,GBP,24,528.00,Stockwell Sunrise Filter Blend 16 kg @ £20.50/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1213.pdf
+LCR-1214,2026-09-22,Corner Cup,GBP,56,1172.00,Arch Rival Espresso Blend 36 kg @ £19.50/kg; Colombia Huila Single Origin 20 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1214.pdf
+LCR-1215,2026-09-24,Tooting Bec Espresso,GBP,23,491.00,Slow Lane Swiss Water Decaf 15 kg @ £21.00/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1215.pdf
+LCR-1216,2026-09-24,Pilgrim Coffee House,GBP,69,1466.50,Arch Rival Espresso Blend 47 kg @ £19.50/kg; Ethiopia Guji Single Origin 22 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1216.pdf
+LCR-1217,2026-09-24,Corner Cup,GBP,35,750.50,Stockwell Sunrise Filter Blend 24 kg @ £20.50/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1217.pdf
+LCR-1218,2026-09-25,Pilgrim Coffee House,GBP,36,714.00,Arch Rival Espresso Blend 24 kg @ £19.50/kg; Stockwell Sunrise Filter Blend 12 kg @ £20.50/kg,data/larkhall/sales-invoices/LCR-1218.pdf
+LCR-1219,2026-09-26,Bramble & Bean Coffee,GBP,40,892.00,Slow Lane Swiss Water Decaf 27 kg @ £21.00/kg; Ethiopia Guji Single Origin 13 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1219.pdf
+LCR-1220,2026-09-28,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1220.pdf
+LCR-1221,2026-09-28,Camberwell Corner Cafe,GBP,29,608.00,Stockwell Sunrise Filter Blend 20 kg @ £20.50/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1221.pdf
+LCR-1222,2026-09-28,Larkspur Bakery & Coffee,GBP,37,750.00,Night Bus Dark Roast 25 kg @ £18.00/kg; Ethiopia Guji Single Origin 12 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1222.pdf
+LCR-1223,2026-09-28,Brockwell Bench Coffee,GBP,28,610.50,Slow Lane Swiss Water Decaf 19 kg @ £21.00/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1223.pdf
+LCR-1224,2026-09-30,Pilgrim Coffee House,GBP,34,693.00,Arch Rival Espresso Blend 22 kg @ £19.50/kg; Brazil Cerrado Single Origin 12 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1224.pdf
+LCR-1225,2026-09-30,Clapham Common Pantry,GBP,32,701.00,Stockwell Sunrise Filter Blend 22 kg @ £20.50/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1225.pdf
+LCR-1226,2026-10-01,Little Fern,GBP,35,690.50,Night Bus Dark Roast 24 kg @ £18.00/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1226.pdf
+LCR-1227,2026-10-02,Bramble & Bean Coffee,GBP,44,938.00,Slow Lane Swiss Water Decaf 30 kg @ £21.00/kg; Brazil Cerrado Single Origin 14 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1227.pdf
+LCR-1228,2026-10-03,Tulse Hill Roost,GBP,37,787.50,Arch Rival Espresso Blend 25 kg @ £19.50/kg; Ethiopia Guji Single Origin 12 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1228.pdf
+LCR-1229,2026-10-06,Little Fern,GBP,68,1422.00,Arch Rival Espresso Blend 44 kg @ £19.50/kg; Colombia Huila Single Origin 24 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1229.pdf
+LCR-1230,2026-10-07,Larkspur Bakery & Coffee,GBP,41,790.00,Night Bus Dark Roast 28 kg @ £18.00/kg; Brazil Cerrado Single Origin 13 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1230.pdf
+LCR-1231,2026-10-08,Pilgrim Coffee House,GBP,31,665.00,Arch Rival Espresso Blend 20 kg @ £19.50/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1231.pdf
+LCR-1232,2026-10-09,Nunhead Steam Cafe,GBP,29,601.50,Arch Rival Espresso Blend 20 kg @ £19.50/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1232.pdf
+LCR-1233,2026-10-11,Clapham Common Pantry,GBP,35,734.00,Stockwell Sunrise Filter Blend 24 kg @ £20.50/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1233.pdf
+LCR-1234,2026-10-12,Stockwell Stove Coffee,GBP,28,567.00,Night Bus Dark Roast 19 kg @ £18.00/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1234.pdf
+LCR-1235,2026-10-14,Peckham Rye Press,GBP,26,566.00,Slow Lane Swiss Water Decaf 18 kg @ £21.00/kg; Colombia Huila Single Origin 8 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1235.pdf
+LCR-1236,2026-10-14,Herne Hill Kitchen,GBP,31,629.50,Arch Rival Espresso Blend 21 kg @ £19.50/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1236.pdf
+LCR-1237,2026-10-14,Tooting Bec Espresso,GBP,25,548.50,Stockwell Sunrise Filter Blend 17 kg @ £20.50/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1237.pdf
+LCR-1238,2026-10-14,Pilgrim Coffee House,GBP,75,1482.00,Night Bus Dark Roast 51 kg @ £18.00/kg; Colombia Huila Single Origin 24 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1238.pdf
+LCR-1239,2026-10-16,Bramble & Bean Coffee,GBP,27,486.00,Night Bus Dark Roast 27 kg @ £18.00/kg,data/larkhall/sales-invoices/LCR-1239.pdf
+LCR-1240,2026-10-24,Little Fern,GBP,35,743.00,Arch Rival Espresso Blend 24 kg @ £19.50/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1240.pdf
+LCR-1241,2026-10-24,Bramble & Bean Coffee,GBP,44,944.00,Stockwell Sunrise Filter Blend 30 kg @ £20.50/kg; Colombia Huila Single Origin 14 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1241.pdf
+LCR-1242,2026-10-24,Tulse Hill Roost,GBP,37,714.00,Night Bus Dark Roast 25 kg @ £18.00/kg; Brazil Cerrado Single Origin 12 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1242.pdf
+LCR-1243,2026-10-24,Camberwell Corner Cafe,GBP,32,712.00,Slow Lane Swiss Water Decaf 22 kg @ £21.00/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1243.pdf
+LCR-1244,2026-10-24,Larkspur Bakery & Coffee,GBP,41,851.50,Arch Rival Espresso Blend 28 kg @ £19.50/kg; Colombia Huila Single Origin 13 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1244.pdf
+LCR-1245,2026-10-24,Brockwell Bench Coffee,GBP,31,650.50,Stockwell Sunrise Filter Blend 21 kg @ £20.50/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1245.pdf
+LCR-1246,2026-10-27,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1246.pdf
+LCR-1248,2026-10-28,Stockwell Stove Coffee,GBP,28,568.50,Arch Rival Espresso Blend 19 kg @ £19.50/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1248.pdf
+LCR-1249,2026-10-29,Peckham Rye Press,GBP,26,569.00,Stockwell Sunrise Filter Blend 18 kg @ £20.50/kg; Ethiopia Guji Single Origin 8 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1249.pdf
+LCR-1250,2026-10-29,Herne Hill Kitchen,GBP,31,613.00,Night Bus Dark Roast 21 kg @ £18.00/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1250.pdf
+LCR-1251,2026-10-29,Tooting Bec Espresso,GBP,25,533.00,Slow Lane Swiss Water Decaf 17 kg @ £21.00/kg; Brazil Cerrado Single Origin 8 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1251.pdf
+LCR-1252,2026-11-01,Camberwell Corner Cafe,GBP,35,818.00,Winter Star Christmas Blend 24 kg @ £24.00/kg; Brazil Cerrado Single Origin 11 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1252.pdf
+LCR-1253,2026-11-06,Larkspur Bakery & Coffee,GBP,45,954.50,Arch Rival Espresso Blend 31 kg @ £19.50/kg; Ethiopia Guji Single Origin 14 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1253.pdf
+LCR-1254,2026-11-11,Brockwell Bench Coffee,GBP,34,730.00,Stockwell Sunrise Filter Blend 23 kg @ £20.50/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1254.pdf
+LCR-1255,2026-11-16,Nunhead Steam Cafe,GBP,32,748.00,Winter Star Christmas Blend 22 kg @ £24.00/kg; Brazil Cerrado Single Origin 10 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1255.pdf
+LCR-1256,2026-11-21,Clapham Common Pantry,GBP,40,892.00,Slow Lane Swiss Water Decaf 27 kg @ £21.00/kg; Ethiopia Guji Single Origin 13 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1256.pdf
+LCR-1257,2026-11-21,Stockwell Stove Coffee,GBP,31,644.50,Arch Rival Espresso Blend 21 kg @ £19.50/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1257.pdf
+LCR-1258,2026-11-21,Peckham Rye Press,GBP,28,654.00,Winter Star Christmas Blend 19 kg @ £24.00/kg; Brazil Cerrado Single Origin 9 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1258.pdf
+LCR-1259,2026-11-21,Herne Hill Kitchen,GBP,34,689.00,Night Bus Dark Roast 23 kg @ £18.00/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1259.pdf
+LCR-1260,2026-11-21,Tooting Bec Espresso,GBP,28,610.50,Slow Lane Swiss Water Decaf 19 kg @ £21.00/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1260.pdf
+LCR-1261,2026-11-21,Pilgrim Coffee House,GBP,84,1962.00,Winter Star Christmas Blend 57 kg @ £24.00/kg; Brazil Cerrado Single Origin 27 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1261.pdf
+LCR-1262,2026-11-21,Corner Cup,GBP,43,944.50,Stockwell Sunrise Filter Blend 29 kg @ £20.50/kg; Ethiopia Guji Single Origin 14 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1262.pdf
+LCR-1263,2026-11-21,Little Fern,GBP,38,750.00,Night Bus Dark Roast 26 kg @ £18.00/kg; Colombia Huila Single Origin 12 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1263.pdf
+LCR-1264,2026-11-21,Bramble & Bean Coffee,GBP,49,1144.00,Winter Star Christmas Blend 33 kg @ £24.00/kg; Brazil Cerrado Single Origin 16 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1264.pdf
+LCR-1265,2026-11-21,Tulse Hill Roost,GBP,41,871.00,Arch Rival Espresso Blend 28 kg @ £19.50/kg; Ethiopia Guji Single Origin 13 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1265.pdf
+LCR-1266,2026-11-21,Camberwell Corner Cafe,GBP,35,750.50,Stockwell Sunrise Filter Blend 24 kg @ £20.50/kg; Colombia Huila Single Origin 11 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1266.pdf
+LCR-1267,2026-11-21,Larkspur Bakery & Coffee,GBP,45,1052.00,Winter Star Christmas Blend 31 kg @ £24.00/kg; Brazil Cerrado Single Origin 14 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1267.pdf
+LCR-1268,2026-11-21,Brockwell Bench Coffee,GBP,34,758.00,Slow Lane Swiss Water Decaf 23 kg @ £21.00/kg; Ethiopia Guji Single Origin 11 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1268.pdf
+LCR-1269,2026-11-21,Nunhead Steam Cafe,GBP,32,664.00,Arch Rival Espresso Blend 22 kg @ £19.50/kg; Colombia Huila Single Origin 10 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1269.pdf
+LCR-1270,2026-11-21,Clapham Common Pantry,GBP,40,934.00,Winter Star Christmas Blend 27 kg @ £24.00/kg; Brazil Cerrado Single Origin 13 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1270.pdf
+LCR-1271,2026-11-21,Stockwell Stove Coffee,GBP,31,628.00,Night Bus Dark Roast 21 kg @ £18.00/kg; Ethiopia Guji Single Origin 10 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1271.pdf
+LCR-1272,2026-11-21,Peckham Rye Press,GBP,28,610.50,Slow Lane Swiss Water Decaf 19 kg @ £21.00/kg; Colombia Huila Single Origin 9 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1272.pdf
+LCR-1273,2026-11-26,Halfmoon Coffee Bar,USD,,,,data/larkhall/sales-invoices/LCR-1273.pdf
+LCR-1274,2026-11-26,Tooting Bec Espresso,GBP,28,614.50,Stockwell Sunrise Filter Blend 19 kg @ £20.50/kg; Ethiopia Guji Single Origin 9 kg @ £25.00/kg,data/larkhall/sales-invoices/LCR-1274.pdf
+LCR-1275,2026-11-27,Pilgrim Coffee House,GBP,84,1660.50,Night Bus Dark Roast 57 kg @ £18.00/kg; Colombia Huila Single Origin 27 kg @ £23.50/kg,data/larkhall/sales-invoices/LCR-1275.pdf
+LCR-1276,2026-11-27,Corner Cup,GBP,43,1004.00,Winter Star Christmas Blend 29 kg @ £24.00/kg; Brazil Cerrado Single Origin 14 kg @ £22.00/kg,data/larkhall/sales-invoices/LCR-1276.pdf
