@@ -12,3 +12,21 @@ The split between 3 and 4 matters. Workflow 3 looks at the whole business over t
 How to code it independently: Give each person one Streamlit page with its own inputs, calculation and result. Use four files in pages/: 1_Offer.py, 2_Pricing.py, 3_Cash_Forecast.py and 4_Counteroffer.py. Agree on units at the start: kilograms per delivery, pounds per delivery and calendar days for payment terms. Each page should run with its own inputs even if the other three pages are empty.
 
 For the two-minute demo, lead with workflow 3 and finish with workflow 4. Show the week Maya’s cash is tightest, then show the counteroffer she can make. Use workflows 1 and 2 to answer the judge’s natural question: “Where did those terms and costs come from?”
+
+## Workflow 1: Understand the offer
+
+From the repository root:
+
+```sh
+python -m pip install streamlit
+streamlit run pages/1_Offer.py
+```
+
+The page is independent of the other workflows. It includes the original forwarded email in
+`this-week/larkhall/email/` and the two Pilgrim Coffee House invoices used for the comparison in
+`clients/larkhall/sales-invoices/`.
+
+The email and PDFs are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
+licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+Run the Offer page tests with `python -m unittest discover -s tests`.
