@@ -16,15 +16,14 @@ if str(ROOT) not in sys.path:
 
 from larkhall.calcs import (
     CashEvent, cash_out_rows, day_label, forecast_summary, latest_closing_balance, money, pounds,
-    price_delivery, pricing_payment_events, repeat_funding_review, seed_baseline,
+    pre_receipt_payments, price_delivery, pricing_payment_events, repeat_funding_review, seed_baseline, supplier_spend,
 )
+from larkhall.deal_questions import FREQUENCY_KEY, REPEAT, TRIAL, show_deal_questions
 from larkhall.records import ENQUIRY, MONTHLY_KG, PILGRIM_INVOICES, delivery_frequency, read_enquiry
 from larkhall.reviews import fiona_review, load_review, save_review, serialisable_forecast, supporting_downloads
 
 
 RECORDS = ROOT / "clients/larkhall"
-TRIAL = "Single trial delivery"
-REPEAT = "Repeat deliveries"
 DEMO = "Illustrative £12,000 repeat-delivery example"
 
 
@@ -209,7 +208,9 @@ def main():
         default_dates[0], default_dates[0] + timedelta(days=(cadence or {}).get("interval") or 7),
     )
     invoices = tuple(first + (day - dates[0]) for day in dates)
-    choice = st.radio("Compare delivery frequency", [TRIAL, REPEAT], index=1, horizontal=True)
+    choice = st.radio("Compare delivery frequency", [TRIAL, REPEAT], index=1, horizontal=True, key=FREQUENCY_KEY)
+    if choice == TRIAL:
+        st.caption("One trial is Maya’s proposed alternative. The original Steamline enquiry is unchanged.")
     try:
         opening, start, opening_source, baseline, rows, invoice_value = forecast_inputs(demo, plan, dates, basis, basis_source)
     except (OSError, ValueError) as error:
@@ -236,11 +237,13 @@ def main():
     end = max(horizon, *(event.date for event in events + baseline), *(event.date for _, event in dated))
     first_days, repeat_days, alert = repeat_funding_review(opening, start, end, buffer, baseline, events, dated)
     single, repeated = forecast_summary(first_days, buffer), forecast_summary(repeat_days, buffer)
-    selected_payments = [(index, row) for index, row in dated if choice == REPEAT or index in (None, 1)]
+    active_rows = rows if choice == REPEAT else [row for row in rows if row["delivery"] in (None, 1)]
+    selected_payments, active_omitted = (dated, omitted) if choice == REPEAT else pricing_payment_events(active_rows, start)
     first_receipt = events[1].date
-    before = [(index, row) for index, row in selected_payments if row.date < first_receipt]
+    before = pre_receipt_payments(selected_payments, first_receipt)
+    active_alert = alert if choice == REPEAT else None
     spend, paid, risk = st.columns(3)
-    spend.metric("Steamline cash out before first receipt", pounds(-sum(row.amount for _, row in before)))
+    spend.metric("Steamline cash out before first receipt", pounds(supplier_spend(before)))
     spend.caption("Known and estimated deal payments only; excludes ordinary payroll and bills.")
     categories = {}
     for _, event in before:
@@ -254,11 +257,15 @@ def main():
     paid.caption(f"{day_label(first_receipt)} · {terms} days from {day_label(first)} assumed invoice")
     risk.metric(f"Lowest projected cash · {choice}", pounds((repeated if choice == REPEAT else single)["lowest"]))
     risk.caption(f"Cash buffer: {pounds(buffer)}")
-    if omitted:
+    if active_omitted:
         st.warning("Upfront total is incomplete. Unknown or out-of-range supplier payments are not plotted.")
         with st.expander("Missing costs and dates"):
-            for item in omitted:
+            for item in active_omitted:
                 st.write(item)
+    voice_context = sha256(repr((choice, opening, buffer, before, active_rows, invoices, baseline, first_receipt)).encode()).hexdigest()
+    show_deal_questions(choice=choice, delivery_count=len(invoices), before=before, rows=active_rows,
+                        first_receipt=first_receipt, omitted=active_omitted,
+                        review_required=bool(active_alert), context=voice_context)
     st.header("Cash timeline")
     timeline = [row for _, row in selected_payments] + (events[1::2] if choice == REPEAT else events[1:2])
     timeline += [event for event in baseline if event.date <= first_receipt]
@@ -277,13 +284,13 @@ def main():
     for name, summary in ((TRIAL, single), (REPEAT, repeated)):
         st.write(f"**{name}:** lowest {pounds(summary['lowest'])} on {day_label(summary['date'])}; "
                  f"{summary['days_below']} days below the buffer.")
+    active_days = repeat_days if choice == REPEAT else first_days
     chart = pd.DataFrame({
-        "Date": pd.to_datetime([row.date for row in first_days]),
-        TRIAL: [float(row.closing) for row in first_days],
-        REPEAT: [float(row.closing) for row in repeat_days],
+        "Date": pd.to_datetime([row.date for row in active_days]),
+        choice: [float(row.closing) for row in active_days],
         "Cash buffer": float(buffer),
     })
-    st.line_chart(chart, x="Date", y=[TRIAL, REPEAT, "Cash buffer"], height=260)
+    st.line_chart(chart, x="Date", y=[choice, "Cash buffer"], height=260)
     sentence, verdict = decision_summary(single, repeated, buffer, choice, alert, demo=demo)
     st.write(sentence)
     st.caption(verdict)
@@ -291,25 +298,27 @@ def main():
     with st.expander("Download payment, pricing and opening evidence"):
         supporting_downloads([opening_source, *(row.source for row in timeline),
                               "LCR-1265.pdf" if not demo else ""], prefix="decision_evidence")
-    if alert:
+    if active_alert:
         review_inputs = dict(workflow="decision", demo=demo, plan=plan, days=terms, buffer=str(buffer),
                              invoice=first.isoformat(), invoices=invoices, events=events, dated=dated,
                              baseline=baseline, opening=str(opening), basis=basis, opening_source=opening_source)
         try:
-            approved = decision_review(alert, review_inputs, opening_source, buffer, terms, omitted)
+            approved = decision_review(active_alert, review_inputs, opening_source, buffer, terms, active_omitted)
         except (OSError, ValueError):
             st.error("Could not save or read Fiona’s review. No recommendation will be displayed.")
             return
         if approved:
             st.success(f"Decision: {approved}. {sentence}")
     else:
+        if alert and choice == TRIAL:
+            st.caption("Repeat deliveries would still require Fiona’s review. This is a separate one-trial scenario.")
         if ref:
             del st.query_params["decision_review"]
         current = repeated if choice == REPEAT else single
         if current["lowest"] < buffer:
             st.warning(f"Decision: Ask for different terms or turn down this schedule. "
                        f"The projected low is {pounds(buffer - current['lowest'])} below your buffer.")
-        elif omitted:
+        elif active_omitted:
             st.info("Decision: Wait for missing supplier details before accepting. "
                     f"The modelled low is {pounds(current['lowest'])}, but some costs are not included.")
         else:

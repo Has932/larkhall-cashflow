@@ -201,6 +201,14 @@ def pricing_payment_events(rows, start):
     return dated, omitted
 
 
+def pre_receipt_payments(payments, receipt_date):
+    return [(index, event) for index, event in payments if event.date < receipt_date]
+
+
+def supplier_spend(payments):
+    return -sum((event.amount for _, event in payments), Decimal(0))
+
+
 def repeat_funding_review(opening, start, end, minimum, baseline, order_events, dated):
     first_orders = order_events[:2]
     common_costs = [event for index, event in dated if index in (None, 1)]

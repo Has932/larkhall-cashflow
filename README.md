@@ -99,6 +99,14 @@ receipt, both cash lows and the deciding figures. It uses Offer and Pricing inpu
 when available, otherwise it uses sourced starting estimates. Select the labelled
 £12,000 example to demonstrate the £2,000 shortfall and Fiona’s review.
 
+**Ask about this deal** accepts either a short recording or an uploaded voice note
+and displays the transcript. Set `ELEVENLABS_API_KEY` and `ELEVENLABS_VOICE_ID` in the
+server environment (do not commit the values), then launch with `streamlit run app.py`.
+Recording and speech playback use ElevenLabs; without the settings the same flow
+works with typed input and on-screen answers. Try “Why is my upfront spend higher
+than the cost of the first delivery?” or “Make it one trial delivery.” A correction
+only changes the scenario after **Apply change**.
+
 The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
