@@ -81,6 +81,15 @@ enter the payment term manually if you have not applied a scenario from Offer. R
 same session to see the repeat-delivery cash exposure at matching terms; the minimum deposit on
 this page only covers the first delivery.
 
+When a repeat batch pushes the projected daily close below the buffer before the first customer
+receipt, or deepens an existing shortfall, Forecast flags the date and payments for Fiona. Use
+the labelled repeat-delivery test case to compare adding and removing the second batch.
+In Counteroffer, **Open Fiona’s review screen** to record a clarification request or approve a
+specific recommendation. Pending cases do not generate drafts. Review URLs restore the exact
+scenario after a browser refresh; approvals do not apply to materially changed inputs.
+Decisions are stored locally in `~/.larkhall-cashflow/reviews/` (or `LARKHALL_REVIEW_DIR`).
+This is a demo reviewer mode, not an authenticated or notification workflow.
+
 The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

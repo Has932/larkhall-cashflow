@@ -14,6 +14,27 @@ daily_balances = forecast["daily_balances"]
 
 
 class CashForecastTest(TestCase):
+    def test_repeat_funding_breach_requires_an_additional_batch_and_actual_shortfall(self):
+        app = AppTest.from_file(str(PAGE)).run()
+        app.radio[0].set_value("Illustrative repeat-delivery test case").run()
+        self.assertFalse(app.exception)
+        report = app.session_state["steamline_cash_forecast"]
+        alert = report["review"][60]
+        self.assertEqual((alert["date"], alert["first_balance"], alert["balance"], alert["shortfall"]),
+                         (date(2027, 2, 5), Decimal(5000), Decimal(1000), Decimal(2000)))
+        self.assertEqual([event.description for event in alert["payments"]],
+                         ["Delivery 1: Steamline cost paid", "Payroll", "Delivery 2: Steamline cost paid"])
+        app.number_input(key="forecast_buffer_True").set_value(6000).run()
+        worse = app.session_state["steamline_cash_forecast"]["review"][60]
+        self.assertEqual((worse["first_shortfall"], worse["shortfall"], worse["worsening"]),
+                         (Decimal(1000), Decimal(5000), Decimal(4000)))
+        app.number_input(key="forecast_buffer_True").set_value(1000).run()
+        self.assertEqual(app.session_state["steamline_cash_forecast"]["review"], {})
+        app.number_input(key="forecast_buffer_True").set_value(3000).run()
+        app.checkbox[0].uncheck().run()
+        self.assertEqual(app.session_state["steamline_cash_forecast"]["review"], {})
+        self.assertEqual(app.session_state["steamline_cash_forecast"]["terms"][60]["lowest"], Decimal(5000))
+
     def test_forecast_consumes_sourced_dates_amounts_and_status_from_other_pages(self):
         app = AppTest.from_file(str(PAGE.parents[1] / "app.py")).run()
         app.checkbox[0].check().run()
