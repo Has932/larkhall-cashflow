@@ -46,6 +46,16 @@ The forecast opens with the last daily bank close, selected baseline cash moveme
 two illustrative Steamline deliveries. Edit or delete those rows and add any missing receipts,
 payments or deliveries. Cash amounts include any payable VAT.
 
+## Workflow 4: Negotiate payment terms
+
+```sh
+streamlit run pages/4_Counteroffer.py
+```
+
+Set the cash you can commit and compare the original terms, a deposit and a smaller trial
+before drafting a message. The default deal is the labelled £2,000 cash-limit example;
+the payment term defaults to Priya’s forwarded enquiry.
+
 The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
