@@ -51,13 +51,50 @@ def evidence(path, line):
         )
 
 
+def pricing_number(label, *, key, value, **kwargs):
+    saved_key = f"pricing_saved_{key}"
+
+    def save():
+        st.session_state[saved_key] = st.session_state[key]
+
+    return st.number_input(label, key=key, value=st.session_state.get(saved_key, value),
+                           on_change=save, **kwargs)
+
+
+def show_payment_timing():
+    original = st.session_state.get("steamline_confirmed_payment_days", 60)
+    scenario = st.session_state.get("steamline_payment_scenario")
+    applied = scenario["days"] if scenario else original
+    st.header("Payment timing")
+    left, right = st.columns(2)
+    left.markdown(f"**Original enquiry:** {original} days from invoice")
+    left.caption("Priya’s forwarded enquiry · 2026-12-01_1830_fwd_steamline_supply.eml")
+    revised = right.number_input("Revised scenario (days from invoice)", min_value=0,
+                                 value=applied, step=1, key=f"pricing_payment_days_{applied}")
+    if scenario and revised == applied:
+        label = " · Illustrative demo" if scenario["sample"] else ""
+        right.caption(f"Applied from Offer · Reported by Maya · Proposed by Steamline · Not agreed{label}")
+    elif revised != original:
+        right.caption("Manual scenario · Not agreed")
+
+    difference = revised - original
+    if difference > 0:
+        st.write(f"You earn the same amount per delivery, but you wait another {difference} days for the cash.")
+    elif difference < 0:
+        st.write(f"You earn the same amount per delivery, but you receive the cash {-difference} days sooner.")
+    else:
+        st.caption("Payment timing does not change revenue, costs or margin per delivery.")
+
+
 def main():
     st.set_page_config(page_title="Price the order", page_icon="☕", layout="wide")
     st.title("Price the order")
     st.write("Estimate the cost and lowest selling price for one Steamline delivery.")
     st.caption("All prices, costs and results are in GBP excluding VAT. The wholesale roasted coffee line is zero-rated.")
-    example = st.radio("Input set", ["Larkhall records", "Illustrative test case"], horizontal=True)
+    example = st.radio("Input set", ["Larkhall records", "Illustrative test case"], horizontal=True,
+                       index=int(st.session_state.get("pricing_test_mode", False)))
     test = example == "Illustrative test case"
+    st.session_state["pricing_test_mode"] = test
     if test:
         st.info("Illustrative test only: 20 kg roasted at £15/kg, 80% yield, £6/kg green beans, £10 packaging and £20 delivery.")
     else:
@@ -66,25 +103,25 @@ def main():
     st.header("One delivery")
     order, materials, freight = st.columns(3)
     with order:
-        quantity = st.number_input("Roasted coffee ordered (kg)", min_value=0.01,
+        quantity = pricing_number("Roasted coffee ordered (kg)", min_value=0.01,
                                    value=20.0 if test else 28.0, key=f"quantity_{test}")
-        price = st.number_input("Proposed selling price (£/kg roasted)", min_value=0.0,
+        price = pricing_number("Proposed selling price (£/kg roasted)", min_value=0.0,
                                 value=15.0 if test else 19.50, key=f"price_{test}")
         if not test:
             evidence("sales-invoices/LCR-1265.pdf",
                      "Tulse Hill Roost, 21 Nov 2026: Arch Rival Espresso Blend (1 kg), 28 kg at £19.50/kg (0% VAT). Historical comparison.")
-        roast_yield = st.number_input("Roast yield (%)", min_value=0.1, max_value=100.0,
+        roast_yield = pricing_number("Roast yield (%)", min_value=0.1, max_value=100.0,
                                      value=80.0, key=f"roast_yield_{test}")
         st.caption("Assumption until confirmed: roasted kg as a share of green kg.")
     with materials:
-        bean_rate = st.number_input("Green beans (£/kg green)", min_value=0.0,
+        bean_rate = pricing_number("Green beans (£/kg green)", min_value=0.0,
                                     value=6.0 if test else 8.0, key=f"bean_rate_{test}")
         if not test:
             evidence("bills/bluebell_coffee_imports_BCI-5478.pdf",
                      "Colombia Huila Washed Excelso: 760 kg at £8.00/kg (0% VAT). Proxy, not a confirmed Arch Rival blend cost.")
             evidence("price-lists/Bluebell_Price_List_2026_H2.pdf",
                      "BB-COL-WSH: £8.00/kg through Dec 2026. No January rate confirmed.")
-        bag_rate = st.number_input("Packaging (£ per 1 kg bag)", min_value=0.0, format="%.3f",
+        bag_rate = pricing_number("Packaging (£ per 1 kg bag)", min_value=0.0, format="%.3f",
                                    step=0.001, value=0.50 if test else 0.214, key=f"bag_rate_{test}")
         if not test:
             evidence("bills/pressmark_packaging_PM-2026-1018.pdf",
@@ -92,15 +129,15 @@ def main():
             evidence("price-lists/Pressmark_Price_List_2026_H2.pdf",
                      "PM-1KG-VLV: £182 ex VAT per 1,000; model uses the higher observed invoice rate.")
     with freight:
-        carton_rate = st.number_input("Packaging (£ per carton)", min_value=0.0,
+        carton_rate = pricing_number("Packaging (£ per carton)", min_value=0.0,
                                       value=0.0 if test else 0.84, key=f"carton_rate_{test}")
-        carton_capacity = st.number_input("Capacity (roasted kg per carton)", min_value=0.01,
+        carton_capacity = pricing_number("Capacity (roasted kg per carton)", min_value=0.01,
                                           value=10.0, key=f"carton_capacity_{test}")
         st.caption("Packing assumption: 1 kg bags and this editable carton capacity.")
         if not test:
             evidence("bills/pressmark_packaging_PM-2026-1120.pdf",
                      "Corrugated Wholesale Shipping Cartons: £84 ex VAT per 100 (£0.84 each).")
-        courier = st.number_input("Fixed delivery charge (£ per delivery)", min_value=0.0,
+        courier = pricing_number("Fixed delivery charge (£ per delivery)", min_value=0.0,
                                   value=20.0 if test else None, key=f"courier_{test}")
         if not test:
             evidence("bills/dashline_couriers_DL-UK-202611.pdf",
@@ -109,6 +146,8 @@ def main():
     delivery = courier if courier is not None else 0.0
     result = price_delivery(quantity, price, roast_yield, bean_rate, bag_rate, carton_rate,
                             carton_capacity, delivery)
+
+    show_payment_timing()
 
     st.header("Delivery economics")
     if courier is None:

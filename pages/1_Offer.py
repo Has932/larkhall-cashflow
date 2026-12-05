@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 from email import policy
 from email.parser import BytesParser
@@ -11,6 +12,11 @@ ENQUIRY = Path("this-week/larkhall/email/2026-12-01_1830_fwd_steamline_supply.em
 INVOICES = Path("clients/larkhall/sales-invoices")
 MONTHLY_KG = 1400
 MENTIONED_MULTIPLE = 10
+DEMO_TRANSCRIPT = (
+    "Maya: Steamline wants to change payment from 60 days to 90 days from invoice. "
+    "Same quantity and price."
+)
+PAYMENT_FROM_INVOICE = re.compile(r"\b(\d+) days from invoice\b")
 
 
 @dataclass(frozen=True)
@@ -35,7 +41,7 @@ def read_enquiry():
 def offer_terms(original):
     paragraphs = original.split("\n\n")
     volume = next(part for part in paragraphs if "1,400 kg a month" in part)
-    commercial = next(part for part in paragraphs if "60 days from invoice" in part)
+    commercial = next(part for part in paragraphs if PAYMENT_FROM_INVOICE.search(part))
     return (
         Term(
             "Quantity",
@@ -64,12 +70,84 @@ def offer_terms(original):
         ),
         Term(
             "Payment terms",
-            "60 days from invoice.",
+            f"{PAYMENT_FROM_INVOICE.search(commercial)[0]}.",
             "When invoices should be issued.",
             "Should we invoice after each weekly delivery or consolidate deliveries into a monthly invoice?",
             commercial,
         ),
     )
+
+
+def proposed_payment_term(transcript, original_days):
+    proposals = {}
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", transcript.strip()):
+        if not re.search(r"\b(?:Steamline|Priya)\b", sentence, re.I):
+            continue
+        if not re.search(r"\bfrom\s+(?:the\s+)?invoice(?:\s+date)?\b", sentence, re.I):
+            continue
+        if re.search(r"\b(?:not|never|cannot|can't|won't)\b", sentence, re.I):
+            continue
+        change = re.search(r"\bfrom\s+(\d+)\s*(?:days?\s+)?to\s+(\d+)\s+days?\b", sentence, re.I)
+        if change:
+            before, after = map(int, change.groups())
+            if before != original_days:
+                continue
+        else:
+            request = re.search(
+                r"\b(?:asked for|requested|proposed|wants)\s+(?:payment\s+(?:in|within|at)\s+)?"
+                r"(\d+)\s*[- ]\s*days?\b",
+                sentence, re.I,
+            )
+            if not request:
+                continue
+            after = int(request[1])
+        durations = {int(value) for value in re.findall(r"\b(\d+)\s*[- ]\s*days?\b", sentence, re.I)}
+        if durations - {original_days, after}:
+            return None
+        if after != original_days:
+            proposals.setdefault(after, sentence.strip())
+    return next(iter(proposals.items())) if len(proposals) == 1 else None
+
+
+def show_follow_up(payment_term):
+    original = PAYMENT_FROM_INVOICE.search(payment_term.source)
+    original_days = int(original[1])
+    st.session_state["steamline_confirmed_payment_days"] = original_days
+    st.header("WhatsApp follow-up")
+    st.write("Paste a WhatsApp message from Maya reporting a payment-term proposal from Steamline.")
+    st.button(
+        "Load sample WhatsApp message",
+        on_click=lambda: st.session_state.update(steamline_follow_up_text=DEMO_TRANSCRIPT),
+    )
+    transcript = st.text_area(
+        "Pasted WhatsApp transcript", key="steamline_follow_up_text",
+        placeholder="For example, paste a sentence naming Steamline or Priya and the requested number of days.",
+    )
+    proposal = proposed_payment_term(transcript, original_days)
+    if transcript.strip() and not proposal:
+        st.warning("Could not identify one unambiguous invoice-based change. Paste the exact sentence naming Steamline "
+                   "or Priya and the new term, such as “Steamline asked for 90 days from invoice.”")
+    if proposal:
+        days, quote = proposal
+        sample = transcript.strip() == DEMO_TRANSCRIPT
+        if sample:
+            st.info("Illustrative demo message — not part of the data pack.")
+        original_col, proposed_col = st.columns(2)
+        original_col.markdown(f"**Original enquiry:** {original[0]}")
+        original_col.caption(f"Confirmed as written in Priya’s enquiry, not an agreed order · {ENQUIRY.name}")
+        proposed_col.markdown(f"**Proposed change: {original_days} days → {days} days**")
+        proposed_col.caption("Reported by Maya · Proposed by Steamline · Not agreed")
+        st.markdown("**Exact words from the transcript**")
+        st.text(quote)
+        st.write("Quantity and price are unchanged in this scenario.")
+        if st.button("Apply to scenario", type="primary"):
+            st.session_state["steamline_payment_scenario"] = {"days": days, "quote": quote, "sample": sample}
+    active = st.session_state.get("steamline_payment_scenario")
+    if active:
+        label = " (illustrative demo)" if active["sample"] else ""
+        st.success(f"Applied to scenario: {active['days']} days{label}. "
+                   f"The original term is still {original_days} days; no change has been marked as agreed.")
+        st.caption("Open Price the order in this app’s sidebar to use this scenario in the same session.")
 
 
 def show_invoice_comparison():
@@ -127,6 +205,7 @@ def main():
         return
 
     st.info("Priya asks for a price per kilo and a delivery plan by 11 December.")
+    st.markdown("[Add a WhatsApp follow-up](#whatsapp-follow-up)")
     st.header("Offer summary")
     for term in terms:
         with st.container(border=True):
@@ -158,6 +237,8 @@ def main():
     st.caption("After editing, click outside the draft or press Ctrl+Enter to update the preview. "
                "Use the copy icon in the upper-right corner of the preview.")
     st.code(draft, language=None, wrap_lines=True)
+
+    show_follow_up(terms[-1])
 
 
 if __name__ == "__main__":

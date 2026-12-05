@@ -13,12 +13,25 @@ How to code it independently: Give each person one Streamlit page with its own i
 
 For the two-minute demo, lead with workflow 3 and finish with workflow 4. Show the week Maya’s cash is tightest, then show the counteroffer she can make. Use workflows 1 and 2 to answer the judge’s natural question: “Where did those terms and costs come from?”
 
-## Workflow 1: Understand the offer
+## Run the full app
 
-From the repository root:
+From the repository root, run:
 
 ```sh
 python -m pip install streamlit
+streamlit run app.py
+```
+
+Open `http://localhost:8501` and use the sidebar to switch pages without leaving the Streamlit session.
+In **Understand the offer**, paste a WhatsApp transcript or load the labelled sample, then choose
+**Apply to scenario**. **Price the order** shows the applied payment timing alongside the original
+enquiry’s term. Applying a scenario does not mark it as agreed or change pricing inputs.
+
+## Workflow 1: Understand the offer
+
+To run this page by itself:
+
+```sh
 streamlit run pages/1_Offer.py
 ```
 
@@ -34,7 +47,8 @@ streamlit run pages/2_Pricing.py
 
 Enter one delivery’s quantity and proposed selling price. The calculator uses ex-VAT costs
 and shows gaps where a Steamline-specific cost is unknown. Select **Illustrative test case**
-for the separately labelled 20 kg example.
+for the separately labelled 20 kg example. When running separately, enter the revised
+payment term manually; standalone servers do not share session state.
 
 ## Workflow 3: Forecast the cash gap
 

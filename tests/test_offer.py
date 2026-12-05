@@ -32,3 +32,22 @@ class OfferPageTest(TestCase):
         self.assertNotIn("invoice date or the delivery date", draft.value)
         draft.set_value("Hi Priya, which day should we deliver?").run()
         self.assertEqual(app.code[0].value, draft.value)
+
+    def test_pasted_follow_up_requires_explicit_scenario_application(self):
+        app = AppTest.from_file(str(PAGE)).run()
+        transcript = app.text_area(key="steamline_follow_up_text")
+        transcript.set_value("Maya: Steamline asked for 90 days from delivery.").run()
+        self.assertFalse(any(button.label == "Apply to scenario" for button in app.button))
+        app.text_area(key="steamline_follow_up_text").set_value(
+            "Maya: Steamline proposed 90 days from invoice, then asked for 120 days from invoice."
+        ).run()
+        self.assertFalse(any(button.label == "Apply to scenario" for button in app.button))
+        quote = "Maya: Steamline asked for 90 days from invoice."
+        app.text_area(key="steamline_follow_up_text").set_value(f"{quote} Same quantity and price.").run()
+        self.assertTrue(any(item.value == quote for item in app.text))
+        self.assertTrue(any("60 days → 90 days" in item.value for item in app.markdown))
+        self.assertNotIn("steamline_payment_scenario", app.session_state)
+        next(button for button in app.button if button.label == "Apply to scenario").click().run()
+        self.assertEqual(app.session_state["steamline_confirmed_payment_days"], 60)
+        self.assertEqual(app.session_state["steamline_payment_scenario"],
+                         {"days": 90, "quote": quote, "sample": False})
