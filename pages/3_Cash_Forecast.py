@@ -1,0 +1,310 @@
+import csv
+from calendar import monthrange
+from collections import defaultdict
+from datetime import date, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from typing import NamedTuple
+
+import pandas as pd
+import streamlit as st
+
+
+RECORDS = Path(__file__).resolve().parents[1] / "clients" / "larkhall"
+BASELINE = "Business as usual"
+WITH_STEAMLINE = "Accept Steamline’s order"
+MINIMUM = "Minimum cash buffer"
+TERMS_DAYS = 60
+DATE = "Date"
+DESCRIPTION = "Description"
+AMOUNT = "Cash amount (£)"
+SOURCE = "Source"
+STATUS = "Status"
+ORDER = "Delivery"
+COST_DATE = "Cost paid on"
+COST = "Cost paid (£)"
+INVOICE_DATE = "Invoice date"
+INVOICE = "Invoice value (£)"
+PAYMENT = "Payment date override"
+
+
+class ClosingBalance(NamedTuple):
+    date: date
+    amount: Decimal
+    file: Path
+    row: int
+    description: str
+
+
+class CashEvent(NamedTuple):
+    date: date
+    description: str
+    amount: Decimal
+    source: str
+
+
+class ForecastDay(NamedTuple):
+    date: date
+    opening: Decimal
+    closing: Decimal
+    events: list[CashEvent]
+
+
+def money(value):
+    return Decimal(str(value)).quantize(Decimal("0.01"))
+
+
+def pounds(value):
+    return f"-£{abs(value):,.2f}" if value < 0 else f"£{value:,.2f}"
+
+
+def day_label(value):
+    return f"{value.day} {value:%B %Y}"
+
+
+def latest_closing_balance(bank_dir):
+    closings = []
+    for file in sorted(bank_dir.glob("*.csv")):
+        with file.open(newline="", encoding="utf-8-sig") as source:
+            rows = csv.DictReader(source)
+            entries = []
+            for row in rows:
+                if not row["Transaction Date"] or not row["Balance"]:
+                    continue
+                day = datetime.strptime(row["Transaction Date"], "%d/%m/%Y").date()
+                entries.append(ClosingBalance(day, money(row["Balance"]), file, rows.line_num,
+                                              row["Transaction Description"]))
+        if entries:
+            closings.append(max(entries, key=lambda item: (item.date, item.row)))
+    if not closings:
+        raise ValueError("No closing balance was found in the bank CSVs.")
+    return max(closings, key=lambda item: (item.date, item.file.name))
+
+
+def daily_balances(opening, start, end, events):
+    grouped = defaultdict(list)
+    for event in events:
+        if event.date < start:
+            raise ValueError(f"{event.description} falls before the forecast start.")
+        grouped[event.date].append(event)
+    final_day = max([end, *grouped])
+    result = []
+    while start <= final_day:
+        transactions = grouped[start]
+        closing = opening + sum(event.amount for event in transactions)
+        result.append(ForecastDay(start, opening, closing, transactions))
+        opening, start = closing, start + timedelta(days=1)
+    return result
+
+
+def seed_baseline():
+    estimate = "Estimate"
+    return [
+        (date(2026, 12, 9), "Bluebell green coffee bill", -4324.00,
+         "bluebell_coffee_imports_BCI-5549.pdf: £4,324 total payable, due 9 Dec", "Invoice due date"),
+        (date(2026, 12, 21), "Pilgrim Coffee House LCR-1261", 2248.80,
+         "LCR-1261.pdf: £2,248.80 total due, due 21 Dec", "Invoice due date"),
+        (date(2026, 12, 21), "Tulse Hill Roost LCR-1265", 1157.80,
+         "LCR-1265.pdf: £1,157.80 total due, due 21 Dec", "Invoice due date"),
+        (date(2026, 12, 27), "Pilgrim Coffee House LCR-1275", 1660.50,
+         "LCR-1275.pdf: £1,660.50 total due, due 27 Dec", "Invoice due date"),
+        *(
+            entry
+            for year, month in ((2026, 12), (2027, 1), (2027, 2), (2027, 3))
+            for entry in (
+                (date(year, month, 1), "Stockwell Arches rent", -2200.00,
+                 "2026-11.csv row 6: £2,200; SA-RENT-202611.pdf: standing order on 1st", estimate),
+                (date(year, month, 22), "HMRC payroll tax", -673.12,
+                 "2026-11.csv row 49: £673.12 HMRC PAYE NIC debit", estimate),
+                (date(year, month, monthrange(year, month)[1]), "Net wages", -3826.88,
+                 "2026-11.csv rows 74–75: £1,985.44 + £1,841.44 salary debits", estimate),
+            )
+        ),
+    ]
+
+
+def to_editor(rows, columns, dates):
+    frame = pd.DataFrame(rows, columns=columns)
+    for column in dates:
+        frame[column] = pd.to_datetime(frame[column])
+    return frame
+
+
+def editable_date(label, start, help_text=None):
+    return st.column_config.DateColumn(label, format="DD MMM YYYY", min_value=start, help=help_text)
+
+
+def baseline_events(frame, start):
+    events = []
+    for number, row in enumerate(frame.dropna(how="all").to_dict("records"), 1):
+        description = row[DESCRIPTION]
+        if pd.isna(row[DATE]) or pd.isna(row[AMOUNT]) or pd.isna(description) or not description.strip():
+            raise ValueError(f"Business-as-usual row {number} needs a date, description and amount.")
+        day = pd.Timestamp(row[DATE]).date()
+        if day < start:
+            raise ValueError(f"Business-as-usual row {number} is dated before the forecast starts.")
+        source = row[SOURCE] if pd.notna(row[SOURCE]) and row[SOURCE] else "Manual input"
+        status = row[STATUS] if pd.notna(row[STATUS]) and row[STATUS] else "Estimate"
+        events.append(CashEvent(day, description, money(row[AMOUNT]), f"{status} · {source}"))
+    return events
+
+
+def steamline_events(frame, start, terms_days):
+    events = []
+    for number, row in enumerate(frame.dropna(how="all").to_dict("records"), 1):
+        required = (COST_DATE, COST, INVOICE_DATE, INVOICE)
+        if any(pd.isna(row[column]) for column in required):
+            raise ValueError(f"Steamline row {number} needs a cost, cost date, invoice value and invoice date.")
+        name = row[ORDER] if pd.notna(row[ORDER]) and row[ORDER] else f"Delivery {number}"
+        cost_date = pd.Timestamp(row[COST_DATE]).date()
+        invoice_date = pd.Timestamp(row[INVOICE_DATE]).date()
+        if min(cost_date, invoice_date) < start or row[COST] < 0 or row[INVOICE] < 0:
+            raise ValueError(f"{name}: dates must be on or after forecast start and amounts must be nonnegative.")
+        overridden = pd.notna(row[PAYMENT])
+        due = pd.Timestamp(row[PAYMENT]).date() if overridden else invoice_date + timedelta(days=terms_days)
+        if due < invoice_date:
+            raise ValueError(f"{name}: expected payment cannot precede the invoice date.")
+        source = "Manually entered payment date" if overridden else f"Invoice {day_label(invoice_date)} + {terms_days} calendar days"
+        events.extend((
+            CashEvent(cost_date, f"{name}: Steamline cost paid", -money(row[COST]), "Delivery assumption / manual input"),
+            CashEvent(due, f"{name}: Steamline invoice paid", money(row[INVOICE]), source),
+        ))
+    return events
+
+
+def cash_table(events):
+    st.dataframe(
+        [{DATE: day_label(event.date), DESCRIPTION: event.description, AMOUNT: pounds(event.amount),
+          SOURCE: event.source} for event in events],
+        hide_index=True,
+    )
+
+
+def show_shortfall(scenario, days, minimum):
+    lowest = min(days, key=lambda day: day.closing)
+    if lowest.closing >= minimum:
+        return
+    first_breach = next(day for day in days if day.closing < minimum)
+    st.warning(f"{scenario}: {pounds(minimum - lowest.closing)} below the minimum on {day_label(lowest.date)}.")
+    with st.expander(f"What caused the shortfall? · {scenario}"):
+        affected_days = [first_breach] if first_breach == lowest else [first_breach, lowest]
+        for day in affected_days:
+            reason = "First below minimum" if day == first_breach else "Lowest balance"
+            st.markdown(f"**{reason} — {day_label(day.date)}:** "
+                        f"{pounds(day.opening)} opening → {pounds(day.closing)} closing.")
+            if day.events:
+                cash_table(day.events)
+            else:
+                st.caption("No cash moved that day; the balance was already below the minimum.")
+        prior = [event for day in days if day.date < lowest.date for event in day.events]
+        if prior:
+            st.markdown("**Earlier movements that built up to the lowest balance**")
+            cash_table(prior)
+
+
+def main():
+    st.set_page_config(page_title="Forecast the cash gap", page_icon="☕", layout="wide")
+    st.title("Forecast the cash gap")
+    st.write("Compare how low the bank balance could go with and without Steamline’s order.")
+    st.caption("GBP actual cash: use amounts inclusive of any payable VAT, as on the bank statement or invoice. "
+               "This is a cash forecast, not an ex-VAT profit calculation; add VAT settlements when known.")
+    try:
+        close = latest_closing_balance(RECORDS / "bank")
+    except ValueError as error:
+        st.error(f"{error} Add the latest Larkhall bank CSV in `clients/larkhall/bank/`.")
+        return
+
+    start = close.date + timedelta(days=1)
+    start_col, min_col, end_col = st.columns(3)
+    start_col.metric("Bank closing balance", pounds(close.amount))
+    start_col.caption(f"{day_label(close.date)} · {close.file.name}, CSV row {close.row} (header is row 1): "
+                      f"{close.description}. Forecast starts {day_label(start)}.")
+    minimum = money(min_col.number_input("Minimum cash to keep (£)", min_value=0.0, value=4000.0, step=100.0))
+    horizon = end_col.date_input("Forecast through (at least)", value=max(start, date(2027, 3, 31)), min_value=start)
+    results = st.container()
+
+    st.header("Business-as-usual cash movements")
+    st.caption("Edit or add rows: receipts are positive, payments are negative. Invoice due dates are expected cash dates, "
+               "not guarantees. Wages, rent and payroll tax repeat as estimates. This is not a complete forecast: "
+               "later trading receipts, other suppliers, VAT settlements and other bills should be added as known.")
+    historical_seeds = sorted((row for row in seed_baseline() if row[0] >= start), key=lambda row: row[0])
+    base = st.data_editor(
+        to_editor(historical_seeds, [DATE, DESCRIPTION, AMOUNT, SOURCE, STATUS], [DATE]),
+        num_rows="dynamic", hide_index=True, key="baseline_inputs",
+        column_config={DATE: editable_date(DATE, start),
+                       AMOUNT: st.column_config.NumberColumn(AMOUNT, format="%.2f")},
+    )
+    st.header("Steamline deliveries")
+    st.caption("The starting two deliveries are illustrative, not confirmed amounts, dates or deliveries. "
+               "Replace or remove them, and add a row for each delivery. Enter costs and invoice values as positive amounts.")
+    terms_days = st.number_input("Payment assumption (calendar days after invoice)", min_value=0,
+                                 value=TERMS_DAYS, step=1)
+    st.caption("2026-12-01_1830_fwd_steamline_supply.eml: “Our terms are 60 days from invoice”. "
+               "Leave a row’s override blank to use the calculation above; enter a date to override it.")
+    first_invoice = max(start, date(2027, 1, 11))
+    next_invoice = first_invoice + timedelta(days=7)
+    orders = st.data_editor(
+        to_editor(
+            [("Delivery 1", first_invoice, 6000.0, first_invoice, 8000.0, None),
+             ("Delivery 2", next_invoice, 6000.0, next_invoice, 8000.0, None)],
+            [ORDER, COST_DATE, COST, INVOICE_DATE, INVOICE, PAYMENT],
+            [COST_DATE, INVOICE_DATE, PAYMENT],
+        ),
+        num_rows="dynamic", hide_index=True, key="steamline_inputs",
+        column_config={
+            COST_DATE: editable_date(COST_DATE, start), INVOICE_DATE: editable_date(INVOICE_DATE, start),
+            PAYMENT: editable_date(PAYMENT, start, "Blank uses invoice date plus the assumed payment terms."),
+            COST: st.column_config.NumberColumn(COST, min_value=0.0, format="%.2f"),
+            INVOICE: st.column_config.NumberColumn(INVOICE, min_value=0.0, format="%.2f"),
+        },
+    )
+
+    try:
+        baseline = baseline_events(base, start)
+        steamline = steamline_events(orders, start, terms_days)
+    except ValueError as error:
+        results.error(str(error))
+        return
+
+    end = max([horizon, *(event.date for event in baseline + steamline)])
+    base_days = daily_balances(close.amount, start, end, baseline)
+    offer_days = daily_balances(close.amount, start, end, baseline + steamline)
+
+    with results:
+        st.header("Daily closing balance")
+        st.caption("Projections use the entries below. The starting baseline is partial, "
+                   "and the two example Steamline deliveries are illustrative.")
+        cards = st.columns(2)
+        for card, label, days in zip(cards, (BASELINE, WITH_STEAMLINE), (base_days, offer_days)):
+            lowest = min(days, key=lambda day: day.closing)
+            card.metric(f"{label} · lowest", pounds(lowest.closing))
+            card.caption(f"{day_label(lowest.date)} · Ends at {pounds(days[-1].closing)} on {day_label(end)}.")
+        chart = pd.DataFrame({
+            DATE: [day.date for day in base_days],
+            BASELINE: [float(day.closing) for day in base_days],
+            WITH_STEAMLINE: [float(day.closing) for day in offer_days],
+            MINIMUM: float(minimum),
+        })
+        chart[DATE] = pd.to_datetime(chart[DATE])
+        st.line_chart(chart, x=DATE, y=[BASELINE, WITH_STEAMLINE, MINIMUM],
+                      y_label="Closing balance (£)", height=305, color=["#146d65", "#bc481a", "#747b88"])
+        show_shortfall(BASELINE, base_days, minimum)
+        show_shortfall(WITH_STEAMLINE, offer_days, minimum)
+
+    if steamline:
+        st.subheader("Expected Steamline cash movements")
+        cash_table(sorted(steamline, key=lambda event: event.date))
+    with st.expander("Download the bank and baseline evidence"):
+        for file in (
+            close.file,
+            RECORDS / "bills" / "stockwell_arches_SA-RENT-202611.pdf",
+            RECORDS / "bills" / "bluebell_coffee_imports_BCI-5549.pdf",
+            *(RECORDS / "sales-invoices" / f"{number}.pdf" for number in ("LCR-1261", "LCR-1265", "LCR-1275")),
+        ):
+            if file.is_file():
+                st.download_button(f"Download {file.name}", file.read_bytes(),
+                                   mime="text/csv" if file.suffix == ".csv" else "application/pdf")
+
+
+if __name__ == "__main__":
+    main()

@@ -26,7 +26,27 @@ The page is independent of the other workflows. It includes the original forward
 `this-week/larkhall/email/` and the two Pilgrim Coffee House invoices used for the comparison in
 `clients/larkhall/sales-invoices/`.
 
-The email and PDFs are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
+## Workflow 2: Price the order
+
+```sh
+streamlit run pages/2_Pricing.py
+```
+
+Enter one delivery’s quantity and proposed selling price. The calculator uses ex-VAT costs
+and shows gaps where a Steamline-specific cost is unknown. Select **Illustrative test case**
+for the separately labelled 20 kg example.
+
+## Workflow 3: Forecast the cash gap
+
+```sh
+streamlit run pages/3_Cash_Forecast.py
+```
+
+The forecast opens with the last daily bank close, selected baseline cash movements, and
+two illustrative Steamline deliveries. Edit or delete those rows and add any missing receipts,
+payments or deliveries. Cash amounts include any payable VAT.
+
+The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
-Run the Offer page tests with `python -m unittest discover -s tests`.
+Run the page tests with `python -m unittest discover -s tests`.
