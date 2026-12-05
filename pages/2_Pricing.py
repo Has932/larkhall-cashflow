@@ -1,55 +1,22 @@
+import sys
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_CEILING
+from decimal import Decimal
 from hashlib import sha256
-from math import ceil
 from pathlib import Path
-from typing import NamedTuple
 
 import pandas as pd
 import streamlit as st
 
 
-RECORDS = Path(__file__).resolve().parents[1] / "clients" / "larkhall"
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from larkhall.calcs import cash_out_rows, price_delivery
+
+
+RECORDS = ROOT / "clients" / "larkhall"
 CASH_DATE = "Pay on"
-BLUEBELL_TERMS = ("bluebell_coffee_imports_BCI-5478.pdf: Date 07/09/2026 · Due Date 07/10/2026; "
-                  "bluebell_coffee_imports_BCI-5549.pdf: Date 09/11/2026 · Due Date 09/12/2026")
-BAG_TERMS = "pressmark_packaging_PM-2026-1018.pdf: Date 14/10/2026 · Due Date 13/11/2026"
-CARTON_TERMS = "pressmark_packaging_PM-2026-1120.pdf: Date 20/11/2026 · Due Date 20/12/2026"
-COURIER_TERMS = ("dashline_couriers_DL-UK-202611.pdf: Date 24/11/2026 · Due Date 27/11/2026 "
-                 "(monthly bill; no Steamline terms)")
-
-
-class DeliveryPrice(NamedTuple):
-    green_kg: Decimal
-    beans: Decimal
-    bags: int
-    cartons: int
-    packaging: Decimal
-    revenue: Decimal
-    cost: Decimal
-    left: Decimal
-    margin: Decimal | None
-    break_even: Decimal
-
-
-def price_delivery(roasted_kg, price, yield_pct, green_rate, bag_rate, carton_rate,
-                   carton_capacity, delivery_charge):
-    roasted, price, yield_pct, green_rate, bag_rate, carton_rate, carton_capacity, delivery = (
-        Decimal(str(value)) for value in (
-            roasted_kg, price, yield_pct, green_rate, bag_rate, carton_rate,
-            carton_capacity, delivery_charge,
-        )
-    )
-    green_kg = roasted * 100 / yield_pct
-    beans = green_kg * green_rate
-    bags, cartons = ceil(roasted), ceil(roasted / carton_capacity)
-    packaging = bags * bag_rate + cartons * carton_rate
-    revenue = roasted * price
-    cost = beans + packaging + delivery
-    left = revenue - cost
-    margin = left / revenue * 100 if revenue else None
-    break_even = (cost / roasted).quantize(Decimal("0.01"), rounding=ROUND_CEILING)
-    return DeliveryPrice(green_kg, beans, bags, cartons, packaging, revenue, cost, left, margin, break_even)
 
 
 def evidence(path, line):
@@ -97,31 +64,6 @@ def show_payment_timing():
     return original, revised
 
 
-def cash_out_rows(dates, result, bag_rate, carton_rate, courier, test, historical, setup):
-    recurring = (
-        ("Green beans", result.beans, BLUEBELL_TERMS, "0"),
-        ("1 kg bags", result.bags * Decimal(str(bag_rate)), BAG_TERMS, "0.20"),
-        ("Shipping cartons", result.cartons * Decimal(str(carton_rate)), CARTON_TERMS, "0.20"),
-        ("Courier (fixed per delivery)", courier, COURIER_TERMS, "0.20"),
-    )
-    rows = []
-    for index, day in enumerate(dates, 1):
-        for name, amount, source, vat in recurring:
-            if amount == 0:
-                continue
-            estimate = historical and not test and not name.startswith("Courier")
-            rows.append({
-                "delivery": index, "date": day + timedelta(days=30) if estimate else None,
-                "description": name, "amount": None if amount is None else
-                (Decimal(str(amount)) * (1 + Decimal("0" if test else vat))).quantize(Decimal("0.01")),
-                "source": "Illustrative test inputs" if test else source,
-                "status": "Assumed: supplier bills on delivery day + 30 days" if estimate else "Payment date unknown",
-            })
-    if setup:
-        rows.append({"delivery": None, "date": None, "description": "One-off setup",
-                     "amount": Decimal(str(setup)).quantize(Decimal("0.01")),
-                     "source": "Maya’s entered setup cost", "status": "Payment date unknown"})
-    return rows
 
 
 def payment_before_receipt(payment_date, invoice_date, days):

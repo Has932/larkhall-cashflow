@@ -90,6 +90,15 @@ scenario after a browser refresh; approvals do not apply to materially changed i
 Decisions are stored locally in `~/.larkhall-cashflow/reviews/` (or `LARKHALL_REVIEW_DIR`).
 This is a demo reviewer mode, not an authenticated or notification workflow.
 
+## Deal or no deal?
+
+Use the sidebar’s **Deal or no deal?** page, or run `streamlit run pages/5_Decision.py`
+independently. The decision page compares one delivery with repeat deliveries using
+the same cash assumptions. It shows upfront supplier spending, the first estimated
+receipt, both cash lows and the deciding figures. It uses Offer and Pricing input
+when available, otherwise it uses sourced starting estimates. Select the labelled
+£12,000 example to demonstrate the £2,000 shortfall and Fiona’s review.
+
 The email and records are unchanged excerpts from the [Keane & Keith synthetic data, Alfrd](https://github.com/1337Xcode/alfrd-keane-keith-pack/releases),
 licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 

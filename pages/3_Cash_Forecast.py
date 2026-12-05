@@ -1,17 +1,24 @@
-import csv
-from calendar import monthrange
-from collections import defaultdict
-from datetime import date, datetime, timedelta
+import sys
+from datetime import date, timedelta
 from decimal import Decimal
 from hashlib import sha256
 from pathlib import Path
-from typing import NamedTuple
 
 import pandas as pd
 import streamlit as st
 
 
-RECORDS = Path(__file__).resolve().parents[1] / "clients" / "larkhall"
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from larkhall.calcs import (
+    CashEvent, ClosingBalance, daily_balances, day_label, forecast_summary, latest_closing_balance, money,
+    pounds, pricing_payment_events, repeat_funding_review, seed_baseline,
+)
+
+
+RECORDS = ROOT / "clients" / "larkhall"
 BASELINE = "Business as usual"
 MINIMUM = "Minimum cash buffer"
 TERMS_DAYS = 60
@@ -28,99 +35,6 @@ INVOICE = "Invoice value (£)"
 PAYMENT = "Payment date override"
 
 
-class ClosingBalance(NamedTuple):
-    date: date
-    amount: Decimal
-    file: Path
-    row: int
-    description: str
-
-
-class CashEvent(NamedTuple):
-    date: date
-    description: str
-    amount: Decimal
-    source: str
-
-
-class ForecastDay(NamedTuple):
-    date: date
-    opening: Decimal
-    closing: Decimal
-    events: list[CashEvent]
-
-
-def money(value):
-    return Decimal(str(value)).quantize(Decimal("0.01"))
-
-
-def pounds(value):
-    return f"-£{abs(value):,.2f}" if value < 0 else f"£{value:,.2f}"
-
-
-def day_label(value):
-    return f"{value.day} {value:%B %Y}"
-
-
-def latest_closing_balance(bank_dir):
-    closings = []
-    for file in sorted(bank_dir.glob("*.csv")):
-        with file.open(newline="", encoding="utf-8-sig") as source:
-            rows = csv.DictReader(source)
-            entries = []
-            for row in rows:
-                if not row["Transaction Date"] or not row["Balance"]:
-                    continue
-                day = datetime.strptime(row["Transaction Date"], "%d/%m/%Y").date()
-                entries.append(ClosingBalance(day, money(row["Balance"]), file, rows.line_num,
-                                              row["Transaction Description"]))
-        if entries:
-            closings.append(max(entries, key=lambda item: (item.date, item.row)))
-    if not closings:
-        raise ValueError("No closing balance was found in the bank CSVs.")
-    return max(closings, key=lambda item: (item.date, item.file.name))
-
-
-def daily_balances(opening, start, end, events):
-    grouped = defaultdict(list)
-    for event in events:
-        if event.date < start:
-            raise ValueError(f"{event.description} falls before the forecast start.")
-        grouped[event.date].append(event)
-    final_day = max([end, *grouped])
-    result = []
-    while start <= final_day:
-        transactions = grouped[start]
-        closing = opening + sum(event.amount for event in transactions)
-        result.append(ForecastDay(start, opening, closing, transactions))
-        opening, start = closing, start + timedelta(days=1)
-    return result
-
-
-def seed_baseline():
-    estimate = "Estimate"
-    return [
-        (date(2026, 12, 9), "Bluebell green coffee bill", -4324.00,
-         "bluebell_coffee_imports_BCI-5549.pdf: £4,324 total payable, due 9 Dec", "Invoice due date"),
-        (date(2026, 12, 21), "Pilgrim Coffee House LCR-1261", 2248.80,
-         "LCR-1261.pdf: £2,248.80 total due, due 21 Dec", "Invoice due date"),
-        (date(2026, 12, 21), "Tulse Hill Roost LCR-1265", 1157.80,
-         "LCR-1265.pdf: £1,157.80 total due, due 21 Dec", "Invoice due date"),
-        (date(2026, 12, 27), "Pilgrim Coffee House LCR-1275", 1660.50,
-         "LCR-1275.pdf: £1,660.50 total due, due 27 Dec", "Invoice due date"),
-        *(
-            entry
-            for year, month in ((2026, 12), (2027, 1), (2027, 2), (2027, 3))
-            for entry in (
-                (date(year, month, 1), "Stockwell Arches rent", -2200.00,
-                 "2026-11.csv row 6: £2,200; SA-RENT-202611.pdf: standing order on 1st", estimate),
-                (date(year, month, 22), "HMRC payroll tax", -673.12,
-                 "2026-11.csv row 49: £673.12 HMRC PAYE NIC debit", estimate),
-                (date(year, month, monthrange(year, month)[1]), "Net wages", -3826.88,
-                 "2026-11.csv rows 74–75: £1,985.44 + £1,841.44 salary debits", estimate),
-            )
-        ),
-    ]
 
 
 def to_editor(rows, columns, dates):
@@ -181,13 +95,6 @@ def shift_receipts(events, difference):
     ]
 
 
-def forecast_summary(days, minimum):
-    lowest = min(days, key=lambda day: day.closing)
-    return {
-        "lowest": lowest.closing,
-        "date": lowest.date,
-        "days_below": sum(day.closing < minimum for day in days),
-    }
 
 
 def costs_overlap(events, payments=None):
@@ -263,54 +170,6 @@ def show_schedule_evidence(evidence):
             st.write(f"Open question: {evidence['question']}")
 
 
-def pricing_payment_events(rows, start):
-    dated, omitted = [], []
-    for row in rows:
-        day, amount = row["date"], row["amount"]
-        delivery = row["delivery"]
-        label = f"Delivery {delivery}" if delivery else "One-off"
-        description = f"{label}: {row['description']}"
-        if day is None or amount is None or day < start:
-            omissions = []
-            if day is None:
-                omissions.append("date unknown")
-            elif day < start:
-                omissions.append("date precedes forecast start")
-            if amount is None:
-                omissions.append("amount unknown")
-            omitted.append(f"{description} ({', '.join(omissions)}) — {row['source']}")
-        else:
-            dated.append((delivery, CashEvent(day, description, -money(amount),
-                                              f"{row['status']} · {row['source']}")))
-    return dated, omitted
-
-
-def repeat_funding_review(opening, start, end, minimum, baseline, order_events, dated):
-    first_orders = order_events[:2]
-    common_costs = [event for index, event in dated if index in (None, 1)]
-    first_days = daily_balances(opening, start, end, baseline + first_orders + common_costs)
-    repeat_days = daily_balances(opening, start, end, baseline + order_events + [event for _, event in dated])
-    if len(order_events) <= 2:
-        return first_days, repeat_days, None
-    first_receipt = first_orders[1].date
-    extra_costs = [event for event in order_events[2::2] if event.amount < 0]
-    extra_costs += [event for index, event in dated if index not in (None, 1) and event.amount < 0]
-    for first, repeat in zip(first_days, repeat_days):
-        if repeat.date >= first_receipt:
-            break
-        payments = [event for event in extra_costs if event.date <= repeat.date]
-        if payments and repeat.closing < minimum and repeat.closing < first.closing:
-            shortfall = minimum - repeat.closing
-            first_shortfall = max(Decimal(0), minimum - first.closing)
-            return first_days, repeat_days, {
-                "date": repeat.date, "balance": repeat.closing, "first_balance": first.closing,
-                "shortfall": shortfall, "first_shortfall": first_shortfall,
-                "worsening": shortfall - first_shortfall, "first_receipt": first_receipt,
-                "payments": [event for day in repeat_days if day.date <= repeat.date
-                             for event in day.events if event.amount < 0],
-                "extra_costs": payments,
-            }
-    return first_days, repeat_days, None
 
 
 def show_repeat_comparison(terms, first, repeat, minimum, alert):
@@ -488,6 +347,9 @@ def main():
         "opening_source": ("Illustrative test case" if demo else f"{close.file.name}, CSV row {close.row}"),
         "scenario_id": sha256(repr((close, minimum, end, baseline, original_events, revised_events,
                                    dated, omitted, schedule)).encode()).hexdigest(),
+        "decision_basis": None if demo else {
+            "opening": close.amount, "start": start, "end": end, "baseline": baseline,
+        },
     }
 
     with results:
