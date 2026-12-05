@@ -47,3 +47,15 @@ def test_page_renders_source_and_draft_question():
 
     at.checkbox(key="q_Price_0").uncheck().run()
     assert "Should our fixed price per kilo include delivery" not in at.text_area[0].value
+
+
+def test_edited_draft_survives_question_toggle():
+    at = AppTest.from_file(PAGE, default_timeout=30).run()
+    at.text_area(key="draft_text").set_value("Hi Priya, my own words.").run()
+    at.checkbox(key="q_Price_0").uncheck().run()
+    assert at.text_area(key="draft_text").value == "Hi Priya, my own words."
+    rebuild = next(b for b in at.button if b.label == "Rebuild draft from ticked questions")
+    rebuild.click().run()
+    rebuilt = at.text_area(key="draft_text").value
+    assert "Would you like us to invoice each weekly delivery" in rebuilt
+    assert "Should our fixed price per kilo include delivery" not in rebuilt

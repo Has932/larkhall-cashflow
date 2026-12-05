@@ -180,8 +180,14 @@ for term in terms:
             selected.append(question)
 
 draft = draft_reply(selected, recipient_first_name=priya_first_name)
-draft_key = f"draft_{abs(hash(draft))}"
-edited = st.text_area("Draft message (editable)", value=draft, height=320, key=draft_key)
+if st.session_state.get("draft_text") in (None, st.session_state.get("draft_base")):
+    st.session_state["draft_text"] = draft
+st.session_state["draft_base"] = draft
+if st.session_state["draft_text"] != draft:
+    st.caption("You've edited the draft, so ticking or unticking questions won't overwrite it.")
+    st.button("Rebuild draft from ticked questions",
+              on_click=lambda: st.session_state.update(draft_text=draft))
+edited = st.text_area("Draft message (editable)", height=320, key="draft_text")
 st.markdown("**Copy-ready** (use the copy icon at the top right)")
 st.code(edited or " ", language=None, wrap_lines=True)
 st.download_button("Download draft (.txt)", edited, file_name="reply_to_priya.txt", mime="text/plain")
